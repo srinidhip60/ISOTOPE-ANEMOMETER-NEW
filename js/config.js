@@ -41,6 +41,14 @@
       VICTORY_SCORE_BONUS: 300
     },
 
+    THERMAL: {
+      MIN_TEMP_C: 18.0,
+      MAX_TEMP_C: 84.0,
+      NOMINAL_TEMP_C: 42.0,
+      CYCLE_PERIOD_SEC: 24.0,
+      PULSE_HEAT_IMPULSE_C: 4.5
+    },
+
     SECTORS: [
       {
         id: 'sector-01',

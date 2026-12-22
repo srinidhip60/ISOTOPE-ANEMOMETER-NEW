@@ -28,6 +28,8 @@
         G1600.CONFIG.LOGICAL_WIDTH,
         G1600.CONFIG.LOGICAL_HEIGHT
       );
+      this.temperature = new G1600.TemperatureSystem();
+      this.currentThermalState = this.temperature.getState();
       this.lab = new G1600.CyclotronLab(
         G1600.CONFIG.LOGICAL_WIDTH,
         G1600.CONFIG.LOGICAL_HEIGHT
@@ -78,6 +80,11 @@
         wind: document.getElementById('hud-wind'),
         stabilityText: document.getElementById('hud-stability-text'),
         stabilityFill: document.getElementById('hud-stability-fill'),
+        tempPhase: document.getElementById('hud-temp-phase'),
+        tempValue: document.getElementById('hud-temp-value'),
+        tempFill: document.getElementById('hud-temp-fill'),
+        tempMarker: document.getElementById('hud-temp-marker'),
+        tempTrack: document.getElementById('hud-temp-track'),
         equilibrium: document.getElementById('hud-equilibrium'),
         pulse: document.getElementById('hud-pulse'),
         statusLine: document.getElementById('status-line'),
@@ -177,6 +184,8 @@
       this.isotopes = [];
       this.effects.reset();
       this.windField.reset();
+      this.temperature.reset();
+      this.currentThermalState = this.temperature.getState();
       this.lab.resetRotors();
       this.probe.reset(
         G1600.CONFIG.LOGICAL_WIDTH / 2,
@@ -288,9 +297,11 @@
       const isPlaying = this.state === STATE.PLAYING;
       const activeSector = isPlaying ? this.activeSector : this.menu.getSelectedSector();
       const activeLevel = isPlaying ? this.level : activeSector.startLevel;
-      const turbulenceFactor = isPlaying ? 1 - this.lab.getBalancedGaugeCount() * 0.06 : 1.0;
+      const balancedGauges = isPlaying ? this.lab.getBalancedGaugeCount() : 0;
+      const turbulenceFactor = isPlaying ? 1 - balancedGauges * 0.06 : 1.0;
 
-      this.windField.update(dt, activeLevel, turbulenceFactor);
+      this.currentThermalState = this.temperature.update(dt, activeLevel, balancedGauges);
+      this.windField.update(dt, activeLevel, turbulenceFactor, this.currentThermalState);
       const rotorFeedback = this.lab.update(
         dt,
         this.windField,
@@ -299,7 +310,8 @@
         this.audio,
         this.canvas,
         activeLevel,
-        activeSector
+        activeSector,
+        this.currentThermalState
       );
 
       // Keep main probe steady while actively grabbing/dragging a rotor gimbal
@@ -330,6 +342,7 @@
       if (isPlaying && (pulseFromKey || pulseFromClick)) {
         this.audio.unlock();
         if (this.probe.triggerPulse()) {
+          this.temperature.addPulseHeat();
           this.audio.playPulse();
           this._setStatus('CALIBRATION PULSE DISCHARGED');
         }
@@ -465,6 +478,18 @@
       this.dom.stabilityFill.classList.toggle('warning', pct <= 50 && pct > 25);
       this.dom.stabilityFill.classList.toggle('critical', pct <= 25);
 
+      if (this.dom.tempValue && this.currentThermalState) {
+        const thermal = this.currentThermalState;
+        const tempPct = (thermal.normalized * 100).toFixed(1);
+        this.dom.tempValue.textContent = `${thermal.tempC.toFixed(1)}°C`;
+        this.dom.tempPhase.textContent = thermal.phase;
+        this.dom.tempPhase.classList.toggle('is-expansion', thermal.isExpansion);
+        this.dom.tempPhase.classList.toggle('is-contraction', !thermal.isExpansion);
+        this.dom.tempFill.style.width = `${tempPct}%`;
+        this.dom.tempMarker.style.left = `${tempPct}%`;
+        this.dom.tempTrack.setAttribute('aria-valuenow', String(Math.round(thermal.tempC)));
+      }
+
       if (this.dom.equilibrium && puzzleSnapshot) {
         const count = `${puzzleSnapshot.balancedGauges}/${puzzleSnapshot.totalGauges}`;
         if (this.state === STATE.MENU) {
@@ -509,7 +534,7 @@
 
       this.probe.render(ctx);
       this.effects.render(ctx);
-      this.lab.renderLighting(ctx);
+      this.lab.renderLighting(ctx, this.currentThermalState);
     }
   }
 

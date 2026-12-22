@@ -40,14 +40,16 @@
       this.turbulenceFactor = 1.0;
     }
 
-    update(dt, level, turbulenceFactor = 1.0) {
+    update(dt, level, turbulenceFactor = 1.0, thermalState = null) {
       this.time += dt;
       this.turbulenceFactor = G1600.MathUtils.clamp(turbulenceFactor, 0.7, 1.2);
-      // Gently oscillate wind direction and ramp base speed with calibration level
+      const thermalWindMult = thermalState ? thermalState.windMultiplier : 1.0;
+
+      // Gently oscillate wind direction and ramp base speed with level + thermal phase
       this.angle = Math.sin(this.time * 0.24) * 0.55 + Math.cos(this.time * 0.11) * 0.35;
       this.gustStrength =
         Math.max(0, Math.sin(this.time * 0.7)) * (18 + level * 7) * this.turbulenceFactor;
-      this.baseSpeed = 72 + (level - 1) * 14 + this.gustStrength;
+      this.baseSpeed = (72 + (level - 1) * 14 + this.gustStrength) * thermalWindMult;
 
       for (const line of this.streamlines) {
         const flow = this.sampleAt(line.x, line.y);

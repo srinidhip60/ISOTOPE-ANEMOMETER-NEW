@@ -507,7 +507,7 @@
       return towerGauges.length > 0 && towerGauges.every((g) => g.isBalanced);
     }
 
-    update(dt, windField, input = null, isInteractive = false, audio = null, canvas = null, level = 1, sector = null) {
+    update(dt, windField, input = null, isInteractive = false, audio = null, canvas = null, level = 1, sector = null, thermalState = null) {
       this.time += dt;
 
       const feedback = {
@@ -536,11 +536,11 @@
       }
 
       for (const rotor of this.rotors) {
-        rotor.update(dt, windField, level, sector);
+        rotor.update(dt, windField, level, sector, thermalState);
       }
 
       for (const gauge of this.gauges) {
-        gauge.update(dt, windField, level, sector);
+        gauge.update(dt, windField, level, sector, thermalState);
       }
 
       feedback.puzzle = this.puzzle.evaluate(dt, this.gauges, this.rotors, {
@@ -840,7 +840,7 @@
      * Foreground lighting & vignette pass drawn after gameplay entities
      * to tie depth together with subtle laboratory illumination.
      */
-    renderLighting(ctx) {
+    renderLighting(ctx, thermalState = null) {
       const { width, height, cx, cy } = this;
 
       ctx.save();
@@ -883,9 +883,13 @@
       ctx.fillStyle = orangeGlowR;
       ctx.fillRect(width - 190, 70, 190, 200);
 
-      // Soft central cyclotron core luminescence
+      // Soft central cyclotron core luminescence reflecting thermal phase
+      const isExpansion = thermalState ? thermalState.isExpansion : false;
       const coreGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
-      coreGlow.addColorStop(0, 'rgba(34, 211, 238, 0.08)');
+      coreGlow.addColorStop(
+        0,
+        isExpansion ? 'rgba(251, 146, 60, 0.09)' : 'rgba(34, 211, 238, 0.09)'
+      );
       coreGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
       ctx.fillStyle = coreGlow;
       ctx.beginPath();

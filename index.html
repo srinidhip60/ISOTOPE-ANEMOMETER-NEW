@@ -50,6 +50,17 @@
             <div class="stability-fill" id="hud-stability-fill"></div>
           </div>
         </div>
+        <div class="metric thermal-metric">
+          <div class="thermal-header">
+            <span class="metric-label">THERMAL</span>
+            <span class="phase-pill is-expansion" id="hud-temp-phase">EXPANSION</span>
+            <span class="metric-value" id="hud-temp-value">42.0°C</span>
+          </div>
+          <div class="temp-track" id="hud-temp-track" role="progressbar" aria-label="Chamber Temperature" aria-valuemin="18" aria-valuemax="84" aria-valuenow="42">
+            <div class="temp-fill" id="hud-temp-fill"></div>
+            <div class="temp-marker" id="hud-temp-marker"></div>
+          </div>
+        </div>
       </div>
 
       <div class="toolbar">
@@ -329,6 +340,7 @@
   <!-- Modular Vanilla JS Architecture -->
   <script defer src="js/config.js"></script>
   <script defer src="js/utils/math.js"></script>
+  <script defer src="js/systems/TemperatureSystem.js"></script>
   <script defer src="js/systems/WindPhysics.js"></script>
   <script defer src="js/core/AssetLoader.js"></script>
   <script defer src="js/core/InputHandler.js"></script>

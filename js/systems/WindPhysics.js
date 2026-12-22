@@ -49,15 +49,19 @@
 
     /**
      * Computes environmental airflow conditions (m/s, wind angle, air density factor)
-     * from a WindField sample and active chamber level/sector.
+     * from a WindField sample, active chamber level/sector, and thermal state.
      */
-    computeEnvironment(flow, level = 1, sector = null) {
+    computeEnvironment(flow, level = 1, sector = null, thermalState = null) {
       const envSpeedMs = this.pxToMs(flow.speed);
       const windAngle = Math.atan2(flow.vy, flow.vx);
       const driftMult = sector && sector.driftMultiplier ? sector.driftMultiplier : 1.0;
-      // Subtle chamber pressure/density rise at higher levels & denser sectors
-      const airDensity = 1.0 + (level - 1) * 0.025 + (driftMult - 1.0) * 0.08;
-      const nominalSpeedMs = this.pxToMs(72 + (level - 1) * 14);
+      const thermalDensity = thermalState ? thermalState.densityFactor : 1.0;
+      const thermalWindMult = thermalState ? thermalState.windMultiplier : 1.0;
+
+      // Combine sector pressure & ideal-gas thermal expansion/contraction density
+      const airDensity =
+        (1.0 + (level - 1) * 0.025 + (driftMult - 1.0) * 0.08) * thermalDensity;
+      const nominalSpeedMs = this.pxToMs((72 + (level - 1) * 14) * thermalWindMult);
 
       return {
         envSpeedMs,
@@ -69,7 +73,7 @@
 
     /**
      * Computes rotor capture efficiency, spin torque/direction, RPM, and instantaneous
-     * wind speed reading based on rotor orientation relative to local wind.
+     * wind speed reading based on rotor orientation relative to local wind & temperature.
      */
     computeRotorKinematics({
       flow,
@@ -80,9 +84,10 @@
       currentMeasuredMs = 0,
       level = 1,
       sector = null,
+      thermalState = null,
       dt = 0.016
     }) {
-      const env = this.computeEnvironment(flow, level, sector);
+      const env = this.computeEnvironment(flow, level, sector, thermalState);
       const angleDiff = this.shortestAngleDiff(env.windAngle, rotorAngle);
 
       // Alignment (0..1): 1 when facing directly along local flow vector
@@ -93,10 +98,11 @@
           Math.pow(alignment, this.CONSTANTS.CAPTURE_EXPONENT);
 
       // Tangential aerodynamic torque sets spin direction (+1 CW, -1 CCW)
+      const spinResp = thermalState ? thermalState.spinResponsiveness : 1.0;
       const cross = Math.sin(angleDiff);
       const spinSign = cross >= -0.18 ? 1 : -1;
       const windTorque =
-        (1.4 + env.envSpeedMs * 0.52 * captureFactor * env.airDensity) * spinSign;
+        (1.4 + env.envSpeedMs * 0.52 * captureFactor * env.airDensity) * spinResp * spinSign;
       const targetSpinSpeed = windTorque + manualBoost;
 
       const spinSmoothing = 1 - Math.exp(-8.5 * dt);
@@ -134,10 +140,10 @@
 
     /**
      * Computes a physically reachable target wind speed (m/s) for a tower gauge
-     * given the current chamber level, sector, and bay calibration ratio.
+     * given the current chamber level, sector, thermal state, and bay ratio.
      */
-    computeReachableTargetMs({ flow, level = 1, sector = null, targetRatio = 0.8 }) {
-      const env = this.computeEnvironment(flow, level, sector);
+    computeReachableTargetMs({ flow, level = 1, sector = null, thermalState = null, targetRatio = 0.8 }) {
+      const env = this.computeEnvironment(flow, level, sector, thermalState);
       const minReachable = env.envSpeedMs * this.CONSTANTS.MIN_CAPTURE_EFFICIENCY * env.airDensity;
       const maxReachable = env.envSpeedMs * env.airDensity;
 

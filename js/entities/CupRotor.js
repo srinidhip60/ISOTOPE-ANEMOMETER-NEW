@@ -106,14 +106,15 @@
       return Math.hypot(px - this.x, py - this.y) <= this.hitRadius;
     }
 
-    update(dt, windField, level = 1, sector = null) {
+    update(dt, windField, level = 1, sector = null, thermalState = null) {
       if (this.limitHitTimer > 0) {
         this.limitHitTimer = Math.max(0, this.limitHitTimer - dt);
       }
 
-      // Smooth exponential angle interpolation toward targetOffset
+      // Smooth exponential angle interpolation modulated by thermal bearing stiffness
       const prevOffset = this.currentOffset;
-      const smoothing = 1 - Math.exp(-14 * dt);
+      const stiffness = thermalState ? thermalState.rotorStiffness : 14;
+      const smoothing = 1 - Math.exp(-stiffness * dt);
       this.currentOffset = G1600.MathUtils.lerp(this.currentOffset, this.targetOffset, smoothing);
       if (Math.abs(this.targetOffset - this.currentOffset) < 0.0005) {
         this.currentOffset = this.targetOffset;
@@ -134,6 +135,7 @@
         currentMeasuredMs: this.measuredWindMs,
         level,
         sector,
+        thermalState,
         dt
       });
 

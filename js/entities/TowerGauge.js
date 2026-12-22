@@ -41,7 +41,7 @@
      * Reads smooth rotor-coupled wind speed and computes reachable target
      * speed using the unified WindPhysics solver.
      */
-    update(dt, windField, level = 1, sector = null) {
+    update(dt, windField, level = 1, sector = null, thermalState = null) {
       const flow = windField.sampleAt(this.rotor.x, this.rotor.y);
       this.envSpeed = G1600.WindPhysics.pxToMs(flow.speed);
       this.actualSpeed = this.rotor.measuredWindMs;
@@ -50,6 +50,7 @@
         flow,
         level,
         sector,
+        thermalState,
         targetRatio: this.targetRatio
       });
 
