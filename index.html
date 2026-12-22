@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1600 Isotope Anemometer</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/g1600-emblem.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <img
+          src="assets/images/g1600-emblem.svg"
+          alt="G1600 Emblem"
+          class="brand-icon"
+          width="32"
+          height="32"
+        />
+        <div class="brand-text">
+          <h1>G1600 ISOTOPE ANEMOMETER</h1>
+          <span class="subtitle">CHAMBER TELEMETRY &amp; FLUX CALIBRATION</span>
+        </div>
+      </div>
+
+      <div class="telemetry-strip" aria-label="Instrument Telemetry">
+        <div class="metric">
+          <span class="metric-label">SCORE</span>
+          <span class="metric-value" id="hud-score">0000</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">LEVEL</span>
+          <span class="metric-value" id="hud-level">01</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">ROTOR</span>
+          <span class="metric-value" id="hud-rpm">0 RPM</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">WIND</span>
+          <span class="metric-value" id="hud-wind">0.0 m/s</span>
+        </div>
+        <div class="metric stability-metric">
+          <div class="stability-header">
+            <span class="metric-label">STABILITY</span>
+            <span class="metric-value" id="hud-stability-text">100%</span>
+          </div>
+          <div class="stability-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="stability-fill" id="hud-stability-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button type="button" class="icon-btn" id="btn-audio" title="Toggle Audio (M)" aria-label="Toggle Audio">
+          SOUND: ON
+        </button>
+        <button type="button" class="icon-btn" id="btn-pause" title="Pause / Resume (P)" aria-label="Pause Game">
+          PAUSE
+        </button>
+      </div>
+    </header>
+
+    <main class="viewport-stage">
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="960" height="600" aria-label="G1600 Isotope Anemometer Simulation Canvas"></canvas>
+
+        <!-- Menu / Start Overlay -->
+        <section class="overlay active" id="overlay-menu" aria-labelledby="menu-title">
+          <div class="panel">
+            <div class="badge">MODEL G1600 // READY</div>
+            <h2 id="menu-title">Isotope Wind Chamber</h2>
+            <p class="panel-desc">
+              Pilot the G1600 anemometer probe through turbulent isotope currents.
+              Capture stable isotopes to calibrate the chamber and avoid volatile
+              <strong>Po²¹⁰</strong> bursts.
+            </p>
+            <div class="legend-grid">
+              <div class="legend-item"><span class="dot he4"></span> He⁴ (+10)</div>
+              <div class="legend-item"><span class="dot c14"></span> C¹⁴ (+25)</div>
+              <div class="legend-item"><span class="dot rn222"></span> Rn²²² (+45)</div>
+              <div class="legend-item"><span class="dot po210"></span> Po²¹⁰ (HAZARD)</div>
+            </div>
+            <div class="controls-hint">
+              <span><strong>Move:</strong> Mouse / Touch or WASD / Arrows</span>
+              <span><strong>Pulse:</strong> Space / Click (Neutralizes Po²¹⁰)</span>
+            </div>
+            <button type="button" class="primary-btn" id="btn-start">
+              INITIALIZE PROBE
+            </button>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section class="overlay" id="overlay-pause" aria-labelledby="pause-title" hidden>
+          <div class="panel">
+            <div class="badge">CHAMBER HOLD</div>
+            <h2 id="pause-title">Calibration Paused</h2>
+            <p class="panel-desc">Airflow simulation suspended. Probe telemetry locked.</p>
+            <div class="panel-actions">
+              <button type="button" class="primary-btn" id="btn-resume">RESUME</button>
+              <button type="button" class="secondary-btn" id="btn-restart-pause">RESTART</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Overlay -->
+        <section class="overlay" id="overlay-gameover" aria-labelledby="gameover-title" hidden>
+          <div class="panel">
+            <div class="badge danger">CONTAINMENT DRIFT</div>
+            <h2 id="gameover-title">Chamber Destabilized</h2>
+            <div class="stats-summary">
+              <div class="stat-box">
+                <span class="stat-label">FINAL SCORE</span>
+                <span class="stat-num" id="final-score">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">SAMPLED</span>
+                <span class="stat-num" id="final-samples">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">PEAK RPM</span>
+                <span class="stat-num" id="final-rpm">0</span>
+              </div>
+            </div>
+            <button type="button" class="primary-btn" id="btn-restart">
+              RECALIBRATE G1600
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="bottom-bar">
+      <span id="status-line">STATUS: STANDBY // MOVE PROBE TO SAMPLE ISOTOPES</span>
+      <span class="pulse-indicator">PULSE: <strong id="hud-pulse">READY</strong></span>
+    </footer>
+  </div>
+
+  <!-- Modular Vanilla JS Architecture -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/utils/math.js"></script>
+  <script defer src="js/core/AssetLoader.js"></script>
+  <script defer src="js/core/InputHandler.js"></script>
+  <script defer src="js/core/AudioSynth.js"></script>
+  <script defer src="js/systems/WindField.js"></script>
+  <script defer src="js/systems/ParticleEffects.js"></script>
+  <script defer src="js/entities/IsotopeParticle.js"></script>
+  <script defer src="js/entities/Anemometer.js"></script>
+  <script defer src="js/core/Game.js"></script>
+  <script defer src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "device": "G1600 Isotope Anemometer",
+  "version": "0.1.0",
+  "isotopes": [
+    {
+      "id": "He-4",
+      "name": "Helium-4",
+      "symbol": "He⁴",
+      "color": "#38bdf8",
+      "radius": 8,
+      "points": 10,
+      "stabilityDelta": 4,
+      "hazard": false
+    },
+    {
+      "id": "C-14",
+      "name": "Carbon-14",
+      "symbol": "C¹⁴",
+      "color": "#2dd4bf",
+      "radius": 10,
+      "points": 25,
+      "stabilityDelta": 6,
+      "hazard": false
+    },
+    {
+      "id": "Rn-222",
+      "name": "Radon-222",
+      "symbol": "Rn²²²",
+      "color": "#fbbf24",
+      "radius": 11,
+      "points": 45,
+      "stabilityDelta": 8,
+      "hazard": false
+    },
+    {
+      "id": "Po-210",
+      "name": "Polonium-210",
+      "symbol": "Po²¹⁰",
+      "color": "#f43f5e",
+      "radius": 12,
+      "points": -20,
+      "stabilityDelta": -18,
+      "hazard": true
+    }
+  ]
+}

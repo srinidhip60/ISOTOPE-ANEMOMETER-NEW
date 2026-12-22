@@ -1,0 +1,89 @@
+(() => {
+  'use strict';
+
+  const G1600 = (window.G1600 = window.G1600 || {});
+
+  /**
+   * Represents an airborne isotope drifting along the chamber wind field.
+   */
+  class IsotopeParticle {
+    constructor(def, x, y) {
+      this.def = def;
+      this.x = x;
+      this.y = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.radius = def.radius;
+      this.phase = Math.random() * Math.PI * 2;
+      this.age = 0;
+      this.active = true;
+    }
+
+    update(dt, windField) {
+      this.age += dt;
+      const flow = windField.sampleAt(this.x, this.y);
+      const jitterX = Math.cos(this.age * 3.1 + this.phase) * 14;
+      const jitterY = Math.sin(this.age * 2.7 + this.phase) * 14;
+
+      // Lighter isotopes drift slightly faster in the airstream
+      const massFactor = this.def.hazard ? 0.92 : 1.05;
+      this.vx = (flow.vx * massFactor) + jitterX;
+      this.vy = (flow.vy * massFactor) + jitterY;
+
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+
+      const margin = 40;
+      if (
+        this.x < -margin ||
+        this.x > G1600.CONFIG.LOGICAL_WIDTH + margin ||
+        this.y < -margin ||
+        this.y > G1600.CONFIG.LOGICAL_HEIGHT + margin
+      ) {
+        this.active = false;
+      }
+    }
+
+    render(ctx) {
+      const pulse = 1 + Math.sin(this.age * 5 + this.phase) * 0.12;
+      const r = this.radius * pulse;
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      // Outer glow halo
+      const gradient = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.2);
+      gradient.addColorStop(0, this.def.color);
+      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Core nucleus
+      ctx.fillStyle = this.def.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.def.hazard) {
+        ctx.strokeStyle = '#ffe4e6';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Isotope symbol label
+      ctx.fillStyle = '#040a10';
+      ctx.font = 'bold 9px "Cascadia Mono", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.def.id, 0, 0.5);
+
+      ctx.restore();
+    }
+  }
+
+  G1600.IsotopeParticle = IsotopeParticle;
+})();
