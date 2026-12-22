@@ -182,8 +182,9 @@
               </div>
 
               <p class="manual-note">
-                Keep chamber stability above <strong>0%</strong> by sampling drifting isotopes.
-                Trigger a <strong>Calibration Pulse</strong> near <strong>Po²¹⁰</strong> to neutralize hazards (+15 pts).
+                <strong>Objective:</strong> Rotate <strong>R-01..R-04</strong> to match every tower gauge target
+                (<strong>±1.0 m/s</strong>), equalize <strong>TOWER-A &amp; TOWER-B</strong>, and hold equilibrium for
+                <strong>2.5s</strong> while piloting the G1600 probe to maintain chamber stability.
               </p>
 
               <div class="subview-actions">
@@ -258,6 +259,36 @@
           </div>
         </section>
 
+        <!-- Victory / Completion Overlay -->
+        <section class="overlay" id="overlay-victory" aria-labelledby="victory-title" hidden>
+          <div class="panel">
+            <div class="badge success">EQUILIBRIUM LOCKED</div>
+            <h2 id="victory-title">Sector Calibrated</h2>
+            <p class="panel-desc" id="victory-subtitle">
+              All tower wind-speed gauges synchronized within target tolerance.
+            </p>
+            <div class="stats-summary">
+              <div class="stat-box">
+                <span class="stat-label">FINAL SCORE</span>
+                <span class="stat-num" id="victory-score">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">LOCK TIME</span>
+                <span class="stat-num" id="victory-time">0.0s</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">TOWER DELTA</span>
+                <span class="stat-num" id="victory-delta">0.0</span>
+              </div>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="primary-btn" id="btn-next-sector">Next Sector</button>
+              <button type="button" class="secondary-btn" id="btn-replay-victory">Recalibrate</button>
+              <button type="button" class="secondary-btn" id="btn-menu-victory">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
         <!-- Game Over Overlay -->
         <section class="overlay" id="overlay-gameover" aria-labelledby="gameover-title" hidden>
           <div class="panel">
@@ -288,7 +319,10 @@
 
     <footer class="bottom-bar">
       <span id="status-line">STATUS: STANDBY // SELECT SECTOR OR INITIALIZE PROBE</span>
-      <span class="pulse-indicator">PULSE: <strong id="hud-pulse">READY</strong></span>
+      <div class="bottom-metrics">
+        <span class="equilibrium-indicator">EQUILIBRIUM: <strong id="hud-equilibrium">0/4 · STANDBY</strong></span>
+        <span class="pulse-indicator">PULSE: <strong id="hud-pulse">READY</strong></span>
+      </div>
     </footer>
   </div>
 
@@ -301,6 +335,7 @@
   <script defer src="js/core/AudioSynth.js"></script>
   <script defer src="js/systems/WindField.js"></script>
   <script defer src="js/systems/ParticleEffects.js"></script>
+  <script defer src="js/systems/PuzzleObjective.js"></script>
   <script defer src="js/systems/CyclotronLab.js"></script>
   <script defer src="js/entities/IsotopeParticle.js"></script>
   <script defer src="js/entities/Anemometer.js"></script>

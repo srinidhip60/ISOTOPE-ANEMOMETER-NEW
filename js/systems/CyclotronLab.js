@@ -21,11 +21,12 @@
       this.time = 0;
 
       // 4 independent interactive anemometer cup rotors flanking the cyclotron ring
+      const initAngles = G1600.CONFIG.PUZZLE.INITIAL_ROTOR_ANGLES_DEG;
       const mounts = [
-        { id: 'R-01', x: 255, y: 125, phase: 0.0 },
-        { id: 'R-02', x: 705, y: 125, phase: 1.4 },
-        { id: 'R-03', x: 255, y: 475, phase: 2.8 },
-        { id: 'R-04', x: 705, y: 475, phase: 4.2 }
+        { id: 'R-01', x: 255, y: 125, phase: 0.0, initialDeg: initAngles[0] },
+        { id: 'R-02', x: 705, y: 125, phase: 1.4, initialDeg: initAngles[1] },
+        { id: 'R-03', x: 255, y: 475, phase: 2.8, initialDeg: initAngles[2] },
+        { id: 'R-04', x: 705, y: 475, phase: 4.2, initialDeg: initAngles[3] }
       ];
       this.rotors = mounts.map(
         (m) =>
@@ -36,7 +37,7 @@
             baseAngle: Math.atan2(this.cy - m.y, this.cx - m.x),
             minDeg: -135,
             maxDeg: 135,
-            initialDeg: 0,
+            initialDeg: m.initialDeg,
             phase: m.phase
           })
       );
@@ -46,6 +47,7 @@
       this.dragState = { rotor: null, prevPointerAngle: 0 };
 
       // 4 animated wind-speed gauges mounted inside the Left (TOWER-A) & Right (TOWER-B) bays
+      // Pairs share an equal 0.82 mean target ratio so balanced gauges harmonize TOWER-A & TOWER-B
       const leftBayX = 29;
       const rightBayX = this.width - 133;
       this.gauges = [
@@ -69,7 +71,7 @@
           width: 104,
           height: 84,
           rotor: this.rotors[2],
-          targetRatio: 0.88
+          targetRatio: 0.86
         }),
         new G1600.TowerGauge({
           id: 'G-B1',
@@ -91,9 +93,11 @@
           width: 104,
           height: 84,
           rotor: this.rotors[3],
-          targetRatio: 0.72
+          targetRatio: 0.80
         })
       ];
+
+      this.puzzle = new G1600.PuzzleObjective();
 
       this.staticLayer = this._buildStaticLayer();
     }
@@ -459,14 +463,16 @@
 
     resetRotors() {
       this.clearInteractionState();
+      const initAngles = G1600.CONFIG.PUZZLE.INITIAL_ROTOR_ANGLES_DEG;
       this.rotors.forEach((rotor, idx) => {
-        rotor.reset(0);
+        rotor.reset(initAngles[idx] ?? 0);
         rotor.isSelected = idx === 0;
       });
       this.selectedRotorIndex = 0;
       for (const gauge of this.gauges) {
         gauge.reset();
       }
+      this.puzzle.reset();
     }
 
     clearInteractionState() {
@@ -537,6 +543,11 @@
         gauge.update(dt, windField, level, sector);
       }
 
+      feedback.puzzle = this.puzzle.evaluate(dt, this.gauges, this.rotors, {
+        isInteractive,
+        isDraggingRotor: feedback.isDraggingRotor
+      });
+
       return feedback;
     }
 
@@ -556,12 +567,14 @@
 
       if (input.consumeAction('resetRotorRequested')) {
         activeRotor.setTargetOffset(0);
+        this.puzzle.markRotorAdjusted();
         if (audio) audio.playSelectTick();
       }
 
       const keyDir = input.getRotorRotationDirection();
       if (keyDir !== 0) {
         const keyRate = 2.4; // rad/s
+        this.puzzle.markRotorAdjusted();
         const hitLimit = activeRotor.rotateBy(keyDir * keyRate * dt);
         if (hitLimit) {
           feedback.limitHitRotor = activeRotor;
@@ -605,6 +618,7 @@
             Math.cos(curAngle - this.dragState.prevPointerAngle)
           );
           this.dragState.prevPointerAngle = curAngle;
+          this.puzzle.markRotorAdjusted();
           const hitLimit = rotor.rotateBy(delta);
           if (hitLimit) {
             feedback.limitHitRotor = rotor;
@@ -647,6 +661,7 @@
 
       this._renderTowerStatusBanner(ctx, 'TOWER-A', 29, 526, 104, 36);
       this._renderTowerStatusBanner(ctx, 'TOWER-B', this.width - 133, 526, 104, 36);
+      this.puzzle.renderCanvasHud(ctx, this.width, this.time);
     }
 
     _renderTowerStatusBanner(ctx, towerId, x, y, w, h) {

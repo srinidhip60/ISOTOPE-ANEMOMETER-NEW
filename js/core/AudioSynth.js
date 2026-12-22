@@ -90,6 +90,13 @@
     playSelectTick() {
       this._playTone({ freq: 660, endFreq: 760, duration: 0.045, type: 'sine', gain: 0.04 });
     }
+
+    playVictory() {
+      this._playTone({ freq: 523.25, endFreq: 659.25, duration: 0.14, type: 'triangle', gain: 0.09 });
+      setTimeout(() => {
+        this._playTone({ freq: 659.25, endFreq: 1046.5, duration: 0.28, type: 'triangle', gain: 0.1 });
+      }, 110);
+    }
   }
 
   G1600.AudioSynth = AudioSynth;

@@ -7,6 +7,7 @@
     MENU: 'MENU',
     PLAYING: 'PLAYING',
     PAUSED: 'PAUSED',
+    VICTORY: 'VICTORY',
     GAMEOVER: 'GAMEOVER'
   });
 
@@ -77,13 +78,20 @@
         wind: document.getElementById('hud-wind'),
         stabilityText: document.getElementById('hud-stability-text'),
         stabilityFill: document.getElementById('hud-stability-fill'),
+        equilibrium: document.getElementById('hud-equilibrium'),
         pulse: document.getElementById('hud-pulse'),
         statusLine: document.getElementById('status-line'),
         btnAudio: document.getElementById('btn-audio'),
         btnPause: document.getElementById('btn-pause'),
         overlayMenu: document.getElementById('overlay-menu'),
         overlayPause: document.getElementById('overlay-pause'),
+        overlayVictory: document.getElementById('overlay-victory'),
         overlayGameover: document.getElementById('overlay-gameover'),
+        victoryScore: document.getElementById('victory-score'),
+        victoryTime: document.getElementById('victory-time'),
+        victoryDelta: document.getElementById('victory-delta'),
+        victorySubtitle: document.getElementById('victory-subtitle'),
+        btnNextSector: document.getElementById('btn-next-sector'),
         finalScore: document.getElementById('final-score'),
         finalSamples: document.getElementById('final-samples'),
         finalRpm: document.getElementById('final-rpm')
@@ -96,7 +104,14 @@
       document.getElementById('btn-restart').addEventListener('click', () => {
         this.startNewGame(this.activeSector);
       });
+      document.getElementById('btn-replay-victory').addEventListener('click', () => {
+        this.startNewGame(this.activeSector);
+      });
+      document.getElementById('btn-next-sector').addEventListener('click', () => {
+        this.startNextSector();
+      });
       document.getElementById('btn-menu-pause').addEventListener('click', () => this.returnToMenu());
+      document.getElementById('btn-menu-victory').addEventListener('click', () => this.returnToMenu());
       document.getElementById('btn-menu-gameover').addEventListener('click', () => this.returnToMenu());
 
       this.dom.btnPause.addEventListener('click', () => this.togglePause());
@@ -174,6 +189,14 @@
       this._syncOverlays();
     }
 
+    startNextSector() {
+      const sectors = G1600.CONFIG.SECTORS;
+      const curIdx = sectors.findIndex((s) => s.id === this.activeSector.id);
+      const nextSector = curIdx >= 0 && curIdx < sectors.length - 1 ? sectors[curIdx + 1] : sectors[0];
+      this.menu.selectSector(nextSector.id);
+      this.startNewGame(nextSector);
+    }
+
     returnToMenu() {
       this.state = STATE.MENU;
       this.lab.clearInteractionState();
@@ -217,9 +240,13 @@
     _syncOverlays() {
       this.dom.overlayMenu.hidden = this.state !== STATE.MENU;
       this.dom.overlayPause.hidden = this.state !== STATE.PAUSED;
+      this.dom.overlayVictory.hidden = this.state !== STATE.VICTORY;
       this.dom.overlayGameover.hidden = this.state !== STATE.GAMEOVER;
       this.dom.btnPause.textContent = this.state === STATE.PAUSED ? 'RESUME' : 'PAUSE';
-      this.dom.btnPause.disabled = this.state === STATE.MENU || this.state === STATE.GAMEOVER;
+      this.dom.btnPause.disabled =
+        this.state === STATE.MENU ||
+        this.state === STATE.VICTORY ||
+        this.state === STATE.GAMEOVER;
 
       if (this.state === STATE.GAMEOVER) {
         this.dom.finalScore.textContent = String(this.score);
@@ -346,13 +373,39 @@
 
         if (this.stability <= 0) {
           this.state = STATE.GAMEOVER;
+          this.lab.clearInteractionState();
           this.audio.playHazard();
           this._setStatus('CONTAINMENT DRIFT // RECALIBRATION REQUIRED');
           this._syncOverlays();
+        } else if (rotorFeedback.puzzle && rotorFeedback.puzzle.completed) {
+          this._handlePuzzleVictory(rotorFeedback.puzzle);
         }
       }
 
-      this._updateHud(localFlow.speed);
+      this._updateHud(localFlow.speed, rotorFeedback.puzzle);
+    }
+
+    _handlePuzzleVictory(puzzleSnapshot) {
+      const stabilityBonus = Math.round(this.stability * 2);
+      this.score += G1600.CONFIG.PUZZLE.VICTORY_SCORE_BONUS + stabilityBonus;
+      this.state = STATE.VICTORY;
+      this.lab.clearInteractionState();
+      this.audio.playVictory();
+      this._setStatus(`${this.activeSector.code} CALIBRATED // EQUILIBRIUM LOCKED`);
+
+      const sectors = G1600.CONFIG.SECTORS;
+      const curIdx = sectors.findIndex((s) => s.id === this.activeSector.id);
+      const hasNext = curIdx >= 0 && curIdx < sectors.length - 1;
+
+      this.dom.victoryScore.textContent = String(this.score);
+      this.dom.victoryTime.textContent = `${puzzleSnapshot.elapsedSec.toFixed(1)}s`;
+      this.dom.victoryDelta.textContent = `${puzzleSnapshot.towerDelta.toFixed(1)} m/s`;
+      this.dom.victorySubtitle.textContent = hasNext
+        ? `${this.activeSector.code} (${this.activeSector.name}) synchronized within ±${G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS.toFixed(1)} m/s.`
+        : 'All cyclotron sectors synchronized! Core equilibrium achieved.';
+      this.dom.btnNextSector.textContent = hasNext ? 'Next Sector' : 'Replay Sector 01';
+
+      this._syncOverlays();
     }
 
     _handleProbeInteraction(iso) {
@@ -398,7 +451,7 @@
       }
     }
 
-    _updateHud(windSpeedPx) {
+    _updateHud(windSpeedPx, puzzleSnapshot = null) {
       const displayLevel =
         this.state === STATE.MENU ? this.menu.getSelectedSector().startLevel : this.level;
       this.dom.score.textContent = String(this.score).padStart(4, '0');
@@ -411,6 +464,27 @@
       this.dom.stabilityFill.style.width = `${pct}%`;
       this.dom.stabilityFill.classList.toggle('warning', pct <= 50 && pct > 25);
       this.dom.stabilityFill.classList.toggle('critical', pct <= 25);
+
+      if (this.dom.equilibrium && puzzleSnapshot) {
+        const count = `${puzzleSnapshot.balancedGauges}/${puzzleSnapshot.totalGauges}`;
+        if (this.state === STATE.MENU) {
+          this.dom.equilibrium.textContent = `${count} · STANDBY`;
+          this.dom.equilibrium.style.color = '#88a9c4';
+        } else if (puzzleSnapshot.statusCode === 'COMPLETE') {
+          this.dom.equilibrium.textContent = `${count} · COMPLETE`;
+          this.dom.equilibrium.style.color = '#22d3ee';
+        } else if (puzzleSnapshot.statusCode === 'LOCKING') {
+          const lockPct = Math.round(puzzleSnapshot.lockProgress * 100);
+          this.dom.equilibrium.textContent = `${count} · LOCK ${lockPct}%`;
+          this.dom.equilibrium.style.color = '#67e8f9';
+        } else {
+          this.dom.equilibrium.textContent = `${count} · Δ ${puzzleSnapshot.towerDelta.toFixed(1)} m/s`;
+          this.dom.equilibrium.style.color =
+            puzzleSnapshot.allGaugesBalanced && puzzleSnapshot.towersMatched
+              ? '#67e8f9'
+              : '#fb923c';
+        }
+      }
 
       if (this.probe.pulseCooldown <= 0) {
         this.dom.pulse.textContent = 'READY';

@@ -8,7 +8,7 @@
    * and local environmental WindField conditions.
    */
   class TowerGauge {
-    constructor({ id, label, towerId, x, y, width = 104, height = 86, rotor, targetRatio = 0.82 }) {
+    constructor({ id, label, towerId, x, y, width = 104, height = 86, rotor, targetRatio = 0.82, tolerance }) {
       this.id = id;
       this.label = label;
       this.towerId = towerId;
@@ -20,7 +20,7 @@
       this.targetRatio = targetRatio;
 
       this.maxScale = G1600.WindPhysics.CONSTANTS.MAX_GAUGE_MS; // m/s dial full-scale
-      this.tolerance = 1.15; // ±m/s balanced window
+      this.tolerance = tolerance ?? G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS;
 
       this.actualSpeed = 5.0;
       this.displaySpeed = 5.0;

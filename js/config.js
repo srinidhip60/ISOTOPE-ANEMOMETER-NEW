@@ -31,6 +31,16 @@
       MAX_ISOTOPES: 38
     },
 
+    PUZZLE: {
+      TARGET_TOLERANCE_MS: 1.0,
+      INTER_TOWER_TOLERANCE_MS: 1.2,
+      HOLD_DURATION_SEC: 2.5,
+      MIN_ELAPSED_SEC: 3.0,
+      SETTLE_VELOCITY_RAD_SEC: 0.25,
+      INITIAL_ROTOR_ANGLES_DEG: [-98, 92, -108, 102],
+      VICTORY_SCORE_BONUS: 300
+    },
+
     SECTORS: [
       {
         id: 'sector-01',
