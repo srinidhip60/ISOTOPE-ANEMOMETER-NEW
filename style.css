@@ -1019,6 +1019,10 @@ body {
   flex-shrink: 0;
 }
 
+.intensity-indicator strong {
+  color: var(--cyan-300);
+}
+
 .equilibrium-indicator strong {
   color: var(--cyan-300);
 }

@@ -35,6 +35,7 @@
         G1600.CONFIG.LOGICAL_HEIGHT
       );
       this.effects = new G1600.ParticleEffects();
+      this.trails = new G1600.RadioactiveTrails();
       this.probe = new G1600.Anemometer(
         G1600.CONFIG.LOGICAL_WIDTH / 2,
         G1600.CONFIG.LOGICAL_HEIGHT / 2
@@ -85,6 +86,7 @@
         tempFill: document.getElementById('hud-temp-fill'),
         tempMarker: document.getElementById('hud-temp-marker'),
         tempTrack: document.getElementById('hud-temp-track'),
+        intensity: document.getElementById('hud-intensity'),
         equilibrium: document.getElementById('hud-equilibrium'),
         pulse: document.getElementById('hud-pulse'),
         statusLine: document.getElementById('status-line'),
@@ -183,6 +185,7 @@
       this.spawnTimer = 0.2;
       this.isotopes = [];
       this.effects.reset();
+      this.trails.reset();
       this.windField.reset();
       this.temperature.reset();
       this.currentThermalState = this.temperature.getState();
@@ -343,6 +346,7 @@
         this.audio.unlock();
         if (this.probe.triggerPulse()) {
           this.temperature.addPulseHeat();
+          this.trails.emitDecayBurst(this.probe.x, this.probe.y, '#67e8f9', 18, 0.55, 1.35);
           this.audio.playPulse();
           this._setStatus('CALIBRATION PULSE DISCHARGED');
         }
@@ -361,7 +365,7 @@
 
       for (let i = this.isotopes.length - 1; i >= 0; i--) {
         const iso = this.isotopes[i];
-        iso.update(dt, this.windField);
+        iso.update(dt, this.windField, this.trails);
 
         if (isPlaying && iso.active) {
           this._handleProbeInteraction(iso);
@@ -372,6 +376,7 @@
         }
       }
 
+      this.trails.update(dt);
       this.effects.update(dt);
 
       if (isPlaying) {
@@ -429,6 +434,14 @@
         if (iso.def.hazard) {
           iso.active = false;
           this.score += 15;
+          this.trails.emitDecayBurst(
+            iso.x,
+            iso.y,
+            '#67e8f9',
+            14,
+            iso.def.halfLifeSec,
+            iso.def.radiationWeight
+          );
           this.effects.emitBurst(iso.x, iso.y, '#fb923c', 14);
           this.effects.emitLabel(iso.x, iso.y - 8, 'PURGED +15', '#67e8f9');
           return;
@@ -442,6 +455,14 @@
           this.score = Math.max(0, this.score + iso.def.points);
           this.stability = G1600.MathUtils.clamp(this.stability + iso.def.stabilityDelta, 0, 100);
           this.audio.playHazard();
+          this.trails.emitDecayBurst(
+            iso.x,
+            iso.y,
+            iso.def.color,
+            18,
+            iso.def.halfLifeSec,
+            iso.def.radiationWeight
+          );
           this.effects.emitBurst(iso.x, iso.y, iso.def.color, 18);
           this.effects.emitLabel(iso.x, iso.y - 10, `${iso.def.id} HAZARD!`, '#fb7185');
           this._setStatus(`WARNING: ${iso.def.name.toUpperCase()} CONTAMINATION`);
@@ -450,6 +471,14 @@
           this.samplesCollected += 1;
           this.stability = G1600.MathUtils.clamp(this.stability + iso.def.stabilityDelta, 0, 100);
           this.audio.playSample(iso.def.points);
+          this.trails.emitDecayBurst(
+            iso.x,
+            iso.y,
+            iso.def.color,
+            10,
+            iso.def.halfLifeSec,
+            iso.def.radiationWeight
+          );
           this.effects.emitBurst(iso.x, iso.y, iso.def.color, 10);
           this.effects.emitLabel(iso.x, iso.y - 8, `+${iso.def.points}`, iso.def.color);
 
@@ -511,6 +540,13 @@
         }
       }
 
+      if (this.dom.intensity) {
+        const flux = this.trails.getTelemetry();
+        this.dom.intensity.textContent = `${flux.microSievertsPerHr.toFixed(1)} μSv/h (${flux.intensityPct}%)`;
+        this.dom.intensity.style.color =
+          flux.ratio > 0.72 ? '#fb923c' : '#67e8f9';
+      }
+
       if (this.probe.pulseCooldown <= 0) {
         this.dom.pulse.textContent = 'READY';
         this.dom.pulse.style.color = '#fb923c';
@@ -528,6 +564,8 @@
         this.windField.render(ctx);
       }
 
+      this.trails.render(ctx);
+
       for (const iso of this.isotopes) {
         iso.render(ctx);
       }
@@ -535,6 +573,7 @@
       this.probe.render(ctx);
       this.effects.render(ctx);
       this.lab.renderLighting(ctx, this.currentThermalState);
+      this.trails.renderIntensityMeter(ctx, G1600.CONFIG.LOGICAL_WIDTH);
     }
   }
 

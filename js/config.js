@@ -49,6 +49,14 @@
       PULSE_HEAT_IMPULSE_C: 4.5
     },
 
+    TRAILS: {
+      MAX_PARTICLES: 420,
+      LIFETIME_MULTIPLIER: 4.5,
+      MIN_OPACITY: 0.02,
+      DRAG_COEFF: 2.1,
+      REFERENCE_INTENSITY: 95.0
+    },
+
     SECTORS: [
       {
         id: 'sector-01',
@@ -116,6 +124,9 @@
         points: 10,
         stabilityDelta: 4,
         weight: 0.42,
+        halfLifeSec: 0.42,
+        emissionRate: 14,
+        radiationWeight: 0.55,
         hazard: false
       },
       {
@@ -127,6 +138,9 @@
         points: 25,
         stabilityDelta: 6,
         weight: 0.28,
+        halfLifeSec: 0.62,
+        emissionRate: 18,
+        radiationWeight: 0.95,
         hazard: false
       },
       {
@@ -138,6 +152,9 @@
         points: 45,
         stabilityDelta: 9,
         weight: 0.14,
+        halfLifeSec: 0.82,
+        emissionRate: 22,
+        radiationWeight: 1.45,
         hazard: false
       },
       {
@@ -149,6 +166,9 @@
         points: -20,
         stabilityDelta: -18,
         weight: 0.16,
+        halfLifeSec: 1.0,
+        emissionRate: 26,
+        radiationWeight: 2.1,
         hazard: true
       }
     ]

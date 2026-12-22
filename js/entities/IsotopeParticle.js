@@ -16,10 +16,11 @@
       this.radius = def.radius;
       this.phase = Math.random() * Math.PI * 2;
       this.age = 0;
+      this.trailAccumulator = Math.random() * 0.05;
       this.active = true;
     }
 
-    update(dt, windField) {
+    update(dt, windField, trails = null) {
       this.age += dt;
       const flow = windField.sampleAt(this.x, this.y);
       const jitterX = Math.cos(this.age * 3.1 + this.phase) * 14;
@@ -32,6 +33,15 @@
 
       this.x += this.vx * dt;
       this.y += this.vy * dt;
+
+      if (trails) {
+        const interval = 1 / (this.def.emissionRate || 16);
+        this.trailAccumulator += dt;
+        if (this.trailAccumulator >= interval) {
+          this.trailAccumulator -= interval;
+          trails.emitFromIsotope(this);
+        }
+      }
 
       const margin = 40;
       if (

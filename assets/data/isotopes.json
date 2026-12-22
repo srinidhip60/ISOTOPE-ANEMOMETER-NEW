@@ -10,26 +10,35 @@
       "radius": 8,
       "points": 10,
       "stabilityDelta": 4,
+      "halfLifeSec": 0.42,
+      "emissionRate": 14,
+      "radiationWeight": 0.55,
       "hazard": false
     },
     {
       "id": "C-14",
       "name": "Carbon-14",
       "symbol": "C¹⁴",
-      "color": "#2dd4bf",
+      "color": "#22d3ee",
       "radius": 10,
       "points": 25,
       "stabilityDelta": 6,
+      "halfLifeSec": 0.62,
+      "emissionRate": 18,
+      "radiationWeight": 0.95,
       "hazard": false
     },
     {
       "id": "Rn-222",
       "name": "Radon-222",
       "symbol": "Rn²²²",
-      "color": "#fbbf24",
+      "color": "#fb923c",
       "radius": 11,
       "points": 45,
-      "stabilityDelta": 8,
+      "stabilityDelta": 9,
+      "halfLifeSec": 0.82,
+      "emissionRate": 22,
+      "radiationWeight": 1.45,
       "hazard": false
     },
     {
@@ -40,6 +49,9 @@
       "radius": 12,
       "points": -20,
       "stabilityDelta": -18,
+      "halfLifeSec": 1.0,
+      "emissionRate": 26,
+      "radiationWeight": 2.1,
       "hazard": true
     }
   ]

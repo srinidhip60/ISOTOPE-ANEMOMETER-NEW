@@ -55,13 +55,20 @@
     getIsotopeDefs() {
       const loaded = this.data.get('isotopes');
       if (loaded && Array.isArray(loaded.isotopes) && loaded.isotopes.length > 0) {
-        const weightById = new Map(
-          G1600.CONFIG.DEFAULT_ISOTOPES.map((item) => [item.id, item.weight])
+        const defaultsById = new Map(
+          G1600.CONFIG.DEFAULT_ISOTOPES.map((item) => [item.id, item])
         );
-        return loaded.isotopes.map((iso) => ({
-          ...iso,
-          weight: iso.weight ?? weightById.get(iso.id) ?? 0.2
-        }));
+        return loaded.isotopes.map((iso) => {
+          const fallback = defaultsById.get(iso.id) || {};
+          return {
+            ...fallback,
+            ...iso,
+            weight: iso.weight ?? fallback.weight ?? 0.2,
+            halfLifeSec: iso.halfLifeSec ?? fallback.halfLifeSec ?? 0.6,
+            emissionRate: iso.emissionRate ?? fallback.emissionRate ?? 16,
+            radiationWeight: iso.radiationWeight ?? fallback.radiationWeight ?? 1.0
+          };
+        });
       }
       return G1600.CONFIG.DEFAULT_ISOTOPES;
     }
