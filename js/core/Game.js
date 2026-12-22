@@ -87,7 +87,11 @@
         score: document.getElementById('hud-score'),
         level: document.getElementById('hud-level'),
         timer: document.getElementById('hud-timer'),
+        rotorAngle: document.getElementById('hud-rotor-angle'),
         rpm: document.getElementById('hud-rpm'),
+        towerA: document.getElementById('hud-tower-a'),
+        towerB: document.getElementById('hud-tower-b'),
+        towerDelta: document.getElementById('hud-tower-delta'),
         wind: document.getElementById('hud-wind'),
         stabilityText: document.getElementById('hud-stability-text'),
         stabilityFill: document.getElementById('hud-stability-fill'),
@@ -97,11 +101,16 @@
         tempMarker: document.getElementById('hud-temp-marker'),
         tempTrack: document.getElementById('hud-temp-track'),
         intensity: document.getElementById('hud-intensity'),
+        intensityFill: document.getElementById('hud-intensity-fill'),
         equilibrium: document.getElementById('hud-equilibrium'),
+        objective: document.getElementById('hud-objective'),
         pulse: document.getElementById('hud-pulse'),
         statusLine: document.getElementById('status-line'),
         btnAudio: document.getElementById('btn-audio'),
         btnPause: document.getElementById('btn-pause'),
+        btnResumeHud: document.getElementById('btn-resume-hud'),
+        btnRestartHud: document.getElementById('btn-restart-hud'),
+        btnCycleRotor: document.getElementById('btn-cycle-rotor'),
         overlayMenu: document.getElementById('overlay-menu'),
         overlayPause: document.getElementById('overlay-pause'),
         overlayVictory: document.getElementById('overlay-victory'),
@@ -121,7 +130,7 @@
         finalRpm: document.getElementById('final-rpm')
       };
 
-      document.getElementById('btn-resume').addEventListener('click', () => this.togglePause());
+      document.getElementById('btn-resume').addEventListener('click', () => this.resumeGame());
       document.getElementById('btn-restart-pause').addEventListener('click', () => {
         this.startNewGame(this.activeSector);
       });
@@ -138,8 +147,35 @@
       document.getElementById('btn-menu-victory').addEventListener('click', () => this.returnToMenu());
       document.getElementById('btn-menu-gameover').addEventListener('click', () => this.returnToMenu());
 
-      this.dom.btnPause.addEventListener('click', () => this.togglePause());
-      this.dom.btnAudio.addEventListener('click', () => this.toggleAudio());
+      this.dom.btnPause.addEventListener('click', () => {
+        this.pauseGame();
+        this.dom.btnPause.blur();
+      });
+      this.dom.btnResumeHud.addEventListener('click', () => {
+        this.resumeGame();
+        this.dom.btnResumeHud.blur();
+      });
+      this.dom.btnRestartHud.addEventListener('click', () => {
+        this.startNewGame(this.activeSector);
+        this.dom.btnRestartHud.blur();
+      });
+      this.dom.btnAudio.addEventListener('click', () => {
+        this.toggleAudio();
+        this.dom.btnAudio.blur();
+      });
+      this.dom.btnCycleRotor.addEventListener('click', () => {
+        if (this.state === STATE.PLAYING) {
+          const nextIdx = (this.lab.selectedRotorIndex + 1) % this.lab.rotors.length;
+          const r = this.lab.selectRotor(nextIdx);
+          this.audio.unlock();
+          this.audio.playSelectTick();
+          if (r) {
+            this._setStatus(`${r.id} SELECTED (${r.getAngleDegrees()}°) // DRAG OR Q/E TO ROTATE`);
+          }
+          this._updateHud(0, this.lab.puzzle.snapshot);
+        }
+        this.dom.btnCycleRotor.blur();
+      });
     }
 
     applySettings(settings) {
@@ -239,16 +275,29 @@
       this._syncOverlays();
     }
 
+    pauseGame() {
+      if (this.state !== STATE.PLAYING) return;
+      this.state = STATE.PAUSED;
+      this.lab.clearInteractionState();
+      this._setStatus('CHAMBER HOLD // SIMULATION PAUSED');
+      this._syncOverlays();
+      this._updateHud(0, this.lab.puzzle.snapshot);
+    }
+
+    resumeGame() {
+      if (this.state !== STATE.PAUSED) return;
+      this.state = STATE.PLAYING;
+      this._setStatus(`${this.activeSector.code} ACTIVE // TELEMETRY RESUMED`);
+      this._syncOverlays();
+      this._updateHud(0, this.lab.puzzle.snapshot);
+    }
+
     togglePause() {
       if (this.state === STATE.PLAYING) {
-        this.state = STATE.PAUSED;
-        this.lab.clearInteractionState();
-        this._setStatus('CHAMBER HOLD // SIMULATION PAUSED');
+        this.pauseGame();
       } else if (this.state === STATE.PAUSED) {
-        this.state = STATE.PLAYING;
-        this._setStatus(`${this.activeSector.code} ACTIVE // TELEMETRY RESUMED`);
+        this.resumeGame();
       }
-      this._syncOverlays();
     }
 
     toggleAudio() {
@@ -276,12 +325,12 @@
       this.dom.overlayPause.hidden = this.state !== STATE.PAUSED;
       this.dom.overlayVictory.hidden = this.state !== STATE.VICTORY;
       this.dom.overlayGameover.hidden = this.state !== STATE.GAMEOVER;
-      this.dom.btnPause.textContent = this.state === STATE.PAUSED ? 'RESUME' : 'PAUSE';
-      this.dom.btnPause.disabled =
-        this.state === STATE.MENU ||
-        this.state === STATE.FINAL_SEQUENCE ||
-        this.state === STATE.VICTORY ||
-        this.state === STATE.GAMEOVER;
+
+      this.dom.btnPause.disabled = this.state !== STATE.PLAYING;
+      this.dom.btnResumeHud.disabled = this.state !== STATE.PAUSED;
+      this.dom.btnRestartHud.disabled =
+        this.state === STATE.MENU || this.state === STATE.FINAL_SEQUENCE;
+      this.dom.btnCycleRotor.disabled = this.state !== STATE.PLAYING;
 
       if (this.state === STATE.GAMEOVER) {
         this.dom.finalScore.textContent = String(this.score);
@@ -665,10 +714,25 @@
     }
 
     _updateHud(windSpeedPx, puzzleSnapshot = null) {
-      const displayLevel =
-        this.state === STATE.MENU ? this.menu.getSelectedSector().startLevel : this.level;
+      const selectedSector = this.menu ? this.menu.getSelectedSector() : this.activeSector;
+      const activeSector = this.state === STATE.MENU ? selectedSector : this.activeSector;
+      const totalSectors = G1600.CONFIG.SECTORS.length;
+      const displayLevel = activeSector.startLevel;
       this.dom.score.textContent = String(this.score).padStart(4, '0');
-      this.dom.level.textContent = String(displayLevel).padStart(2, '0');
+      this.dom.level.textContent = `${String(displayLevel).padStart(2, '0')}/${String(totalSectors).padStart(2, '0')}`;
+
+      const activeRotor = this.lab.rotors[this.lab.selectedRotorIndex] || this.lab.rotors[0];
+      if (this.dom.rotorAngle && activeRotor) {
+        const deg = activeRotor.getAngleDegrees();
+        this.dom.rotorAngle.textContent = `${activeRotor.id} ${deg >= 0 ? '+' : ''}${deg}°`;
+      }
+
+      if (this.dom.towerA && puzzleSnapshot) {
+        this.dom.towerA.textContent = `A ${puzzleSnapshot.towerAAvg.toFixed(1)}`;
+        this.dom.towerB.textContent = `B ${puzzleSnapshot.towerBAvg.toFixed(1)}`;
+        this.dom.towerDelta.textContent = `Δ${puzzleSnapshot.towerDelta.toFixed(1)}`;
+        this.dom.towerDelta.classList.toggle('is-synced', Boolean(puzzleSnapshot.towersMatched));
+      }
 
       if (this.dom.timer) {
         const selectedSector = this.menu ? this.menu.getSelectedSector() : this.activeSector;
@@ -746,6 +810,37 @@
         this.dom.intensity.textContent = `${flux.microSievertsPerHr.toFixed(1)} μSv/h (${flux.intensityPct}%)`;
         this.dom.intensity.style.color =
           flux.ratio > 0.72 ? '#fb923c' : '#67e8f9';
+        if (this.dom.intensityFill) {
+          this.dom.intensityFill.style.width = `${flux.intensityPct}%`;
+        }
+      }
+
+      if (this.dom.objective) {
+        if (this.state === STATE.MENU) {
+          this.dom.objective.textContent = `Initialize ${activeSector.code} (${activeSector.name}) to begin`;
+        } else if (this.state === STATE.PAUSED) {
+          this.dom.objective.textContent = 'Simulation paused — Resume or Restart';
+        } else if (this.state === STATE.FINAL_SEQUENCE) {
+          this.dom.objective.textContent = 'Omega Resonance Cascade — Core stabilizing!';
+        } else if (this.state === STATE.VICTORY) {
+          this.dom.objective.textContent = `${activeSector.code} calibrated — Choose next action`;
+        } else if (this.state === STATE.GAMEOVER) {
+          this.dom.objective.textContent = 'Calibration failed — Recalibrate to retry';
+        } else if (puzzleSnapshot) {
+          const count = `${puzzleSnapshot.balancedGauges}/${puzzleSnapshot.totalGauges}`;
+          if (puzzleSnapshot.statusCode === 'LOCKING') {
+            const rem = Math.max(
+              0,
+              (this.lab.puzzle.holdDurationSec || 2.5) - this.lab.puzzle.holdElapsed
+            );
+            this.dom.objective.textContent = `Hold all ${puzzleSnapshot.totalGauges} gauges balanced (${rem.toFixed(1)}s)`;
+          } else {
+            const interTol = (
+              activeSector.interTowerToleranceMs ?? G1600.CONFIG.PUZZLE.INTER_TOWER_TOLERANCE_MS
+            ).toFixed(2);
+            this.dom.objective.textContent = `Balance ${count} gauges & sync towers (Δ ≤ ${interTol} m/s)`;
+          }
+        }
       }
 
       if (this.probe.pulseCooldown <= 0) {

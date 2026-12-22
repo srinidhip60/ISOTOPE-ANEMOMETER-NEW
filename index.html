@@ -26,24 +26,29 @@
 
       <div class="telemetry-strip" aria-label="Instrument Telemetry">
         <div class="metric">
-          <span class="metric-label">SCORE</span>
-          <span class="metric-value" id="hud-score">0000</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">SECTOR</span>
-          <span class="metric-value" id="hud-level">01</span>
+          <span class="metric-label">LEVEL</span>
+          <span class="metric-value" id="hud-level">01/05</span>
         </div>
         <div class="metric">
           <span class="metric-label">TIMER</span>
           <span class="metric-value" id="hud-timer">UNTIMED</span>
         </div>
         <div class="metric">
-          <span class="metric-label">ROTOR</span>
-          <span class="metric-value" id="hud-rpm">0 RPM</span>
+          <span class="metric-label">SCORE</span>
+          <span class="metric-value" id="hud-score">0000</span>
         </div>
-        <div class="metric">
-          <span class="metric-label">WIND</span>
-          <span class="metric-value" id="hud-wind">0.0 m/s</span>
+        <button type="button" class="metric metric-btn" id="btn-cycle-rotor" title="Select Next Rotor (Tab / 1-6)">
+          <span class="metric-label">ROTOR ANGLE</span>
+          <span class="metric-value" id="hud-rotor-angle">R-01 +0°</span>
+          <span class="metric-sub" id="hud-rpm">0 RPM</span>
+        </button>
+        <div class="metric towers-metric">
+          <span class="metric-label">TOWER READINGS</span>
+          <div class="tower-pair">
+            <span class="tower-readout" id="hud-tower-a">A 0.0</span>
+            <span class="tower-delta" id="hud-tower-delta">Δ0.0</span>
+            <span class="tower-readout" id="hud-tower-b">B 0.0</span>
+          </div>
         </div>
         <div class="metric stability-metric">
           <div class="stability-header">
@@ -67,12 +72,18 @@
         </div>
       </div>
 
-      <div class="toolbar">
+      <div class="toolbar" role="group" aria-label="Simulation Controls">
+        <button type="button" class="icon-btn" id="btn-pause" title="Pause Simulation (P)" aria-label="Pause Game">
+          PAUSE
+        </button>
+        <button type="button" class="icon-btn icon-btn-accent" id="btn-resume-hud" title="Resume Simulation (P)" aria-label="Resume Game" disabled>
+          RESUME
+        </button>
+        <button type="button" class="icon-btn" id="btn-restart-hud" title="Restart Current Level" aria-label="Restart Level" disabled>
+          RESTART
+        </button>
         <button type="button" class="icon-btn" id="btn-audio" title="Toggle Audio (M)" aria-label="Toggle Audio">
           SOUND: ON
-        </button>
-        <button type="button" class="icon-btn" id="btn-pause" title="Pause / Resume (P)" aria-label="Pause Game">
-          PAUSE
         </button>
       </div>
     </header>
@@ -349,10 +360,20 @@
     </main>
 
     <footer class="bottom-bar">
-      <span id="status-line">STATUS: STANDBY // SELECT SECTOR OR INITIALIZE PROBE</span>
+      <div class="bottom-left">
+        <span class="objective-pill">
+          <span class="obj-tag">OBJECTIVE</span>
+          <strong id="hud-objective">Select a sector &amp; balance all tower gauges</strong>
+        </span>
+        <span class="status-note" id="status-line">STATUS: STANDBY</span>
+      </div>
       <div class="bottom-metrics">
-        <span class="intensity-indicator">INTENSITY: <strong id="hud-intensity">0.0 μSv/h (0%)</strong></span>
-        <span class="equilibrium-indicator">EQUILIBRIUM: <strong id="hud-equilibrium">0/4 · STANDBY</strong></span>
+        <span class="wind-indicator">WIND: <strong id="hud-wind">0.0 m/s</strong></span>
+        <span class="intensity-indicator">
+          INTENSITY: <strong id="hud-intensity">0.0 μSv/h (0%)</strong>
+          <span class="mini-meter"><span class="mini-meter-fill" id="hud-intensity-fill"></span></span>
+        </span>
+        <span class="equilibrium-indicator">SYNC: <strong id="hud-equilibrium">0/4 · STANDBY</strong></span>
         <span class="pulse-indicator">PULSE: <strong id="hud-pulse">READY</strong></span>
       </div>
     </footer>
