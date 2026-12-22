@@ -29,6 +29,7 @@
       this.displayTargetSpeed = 6.5;
       this.envSpeed = 0;
       this.isBalanced = false;
+      this.balanceFlashTimer = 0;
       this.deltaState = 0; // -1 = low, 0 = balanced, +1 = high
     }
 
@@ -39,6 +40,7 @@
       }
       this.displaySpeed = this.actualSpeed;
       this.needleVelocity = 0;
+      this.balanceFlashTimer = 0;
     }
 
     /**
@@ -74,9 +76,20 @@
         1 - Math.exp(-5 * dt)
       );
 
+      if (this.balanceFlashTimer > 0) {
+        this.balanceFlashTimer = Math.max(0, this.balanceFlashTimer - dt);
+      }
+
+      const wasBalanced = this.isBalanced;
       const diff = this.actualSpeed - this.targetSpeed;
       this.isBalanced = Math.abs(diff) <= this.tolerance;
       this.deltaState = this.isBalanced ? 0 : diff < 0 ? -1 : 1;
+
+      const newlyBalanced = !wasBalanced && this.isBalanced;
+      if (newlyBalanced) {
+        this.balanceFlashTimer = 0.55;
+      }
+      return newlyBalanced;
     }
 
     _valueToAngle(speed) {
@@ -94,10 +107,10 @@
 
       ctx.save();
 
-      // Gauge housing panel
+      // Gauge housing panel + balance lock glow
       ctx.fillStyle = 'rgba(4, 12, 24, 0.92)';
       ctx.strokeStyle = this.isBalanced
-        ? 'rgba(34, 211, 238, 0.52)'
+        ? 'rgba(34, 211, 238, 0.62)'
         : 'rgba(251, 146, 60, 0.62)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -108,6 +121,15 @@
       }
       ctx.fill();
       ctx.stroke();
+
+      if (this.balanceFlashTimer > 0) {
+        const glowAlpha = (this.balanceFlashTimer / 0.55) * 0.65;
+        ctx.save();
+        ctx.strokeStyle = `rgba(103, 232, 249, ${glowAlpha.toFixed(2)})`;
+        ctx.lineWidth = 3.2;
+        ctx.strokeRect(x - 1, y - 1, width + 2, height + 2);
+        ctx.restore();
+      }
 
       // Header row: Gauge ID + Rotor link + Status LED
       ctx.fillStyle = 'rgba(136, 169, 196, 0.88)';

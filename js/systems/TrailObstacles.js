@@ -90,10 +90,14 @@
         this.probeGraceTimer = Math.max(0, this.probeGraceTimer - dt);
       }
 
+      let spawnedWarning = false;
       if (isInteractive) {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
-          this.spawnRouteObstacle(level, sector);
+          const spawned = this.spawnRouteObstacle(level, sector);
+          if (spawned) {
+            spawnedWarning = true;
+          }
           const baseInterval =
             (sector && sector.obstacleIntervalSec) ?? this.config.SPAWN_INTERVAL_SEC;
           this.spawnTimer = Math.max(3.2, baseInterval - (level - 1) * 0.25);
@@ -127,6 +131,8 @@
           }
         }
       }
+
+      return { spawnedWarning };
     }
 
     _emitTrailParticles(obs, trails, dt, rateHz, opacityScale) {

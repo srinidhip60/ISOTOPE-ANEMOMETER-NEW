@@ -163,6 +163,16 @@
         this.toggleAudio();
         this.dom.btnAudio.blur();
       });
+
+      // Global subtle button click sound across menu, HUD, and overlays
+      document.addEventListener('click', (event) => {
+        const btn = event.target && event.target.closest('button');
+        if (!btn || btn.disabled || btn.id === 'btn-audio' || btn.id === 'btn-cycle-rotor') {
+          return;
+        }
+        this.audio.unlock();
+        this.audio.playButtonClick();
+      });
       this.dom.btnCycleRotor.addEventListener('click', () => {
         if (this.state === STATE.PLAYING) {
           const nextIdx = (this.lab.selectedRotorIndex + 1) % this.lab.rotors.length;
@@ -426,7 +436,16 @@
       const localFlow = this.probe.update(dt, this.input, this.windField, allowProbeSteering);
 
       const allowObstacles = isPlaying && activeSector.allowObstacles !== false;
-      this.obstacles.update(dt, activeLevel, this.trails, allowObstacles, activeSector);
+      const obsEvents = this.obstacles.update(
+        dt,
+        activeLevel,
+        this.trails,
+        allowObstacles,
+        activeSector
+      );
+      if (isPlaying && obsEvents && obsEvents.spawnedWarning) {
+        this.audio.playParticleWarning();
+      }
 
       if (isPlaying) {
         const obsHit = this.obstacles.resolveProbeCollision(this.probe);
@@ -589,7 +608,7 @@
       this.state = STATE.GAMEOVER;
       this.lab.clearInteractionState();
       this.tutorial.hide();
-      this.audio.playHazard();
+      this.audio.playFailure();
       if (this.dom.gameoverBadge) this.dom.gameoverBadge.textContent = badgeText;
       if (this.dom.gameoverTitle) this.dom.gameoverTitle.textContent = titleText;
       if (this.dom.gameoverDesc) this.dom.gameoverDesc.textContent = descText;

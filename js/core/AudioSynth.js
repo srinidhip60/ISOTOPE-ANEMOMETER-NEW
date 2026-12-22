@@ -12,6 +12,8 @@
       this.ctx = null;
       this.muted = false;
       this.masterVolume = 0.8;
+      this.lastRotorStepMs = 0;
+      this.lastBalanceChimeMs = 0;
     }
 
     unlock() {
@@ -91,8 +93,40 @@
       this._playTone({ freq: 660, endFreq: 760, duration: 0.045, type: 'sine', gain: 0.04 });
     }
 
+    playButtonClick() {
+      this._playTone({ freq: 520, endFreq: 680, duration: 0.038, type: 'triangle', gain: 0.045 });
+    }
+
+    playRotorStep() {
+      const now = performance.now();
+      if (now - this.lastRotorStepMs < 75) return;
+      this.lastRotorStepMs = now;
+      this._playTone({ freq: 340, endFreq: 410, duration: 0.028, type: 'sine', gain: 0.026 });
+    }
+
+    playGaugeBalance() {
+      const now = performance.now();
+      if (now - this.lastBalanceChimeMs < 220) return;
+      this.lastBalanceChimeMs = now;
+      this._playTone({ freq: 698.46, endFreq: 880, duration: 0.12, type: 'sine', gain: 0.065 });
+    }
+
+    playParticleWarning() {
+      this._playTone({ freq: 440, endFreq: 350, duration: 0.09, type: 'triangle', gain: 0.055 });
+      setTimeout(() => {
+        this._playTone({ freq: 440, endFreq: 350, duration: 0.09, type: 'triangle', gain: 0.05 });
+      }, 95);
+    }
+
     playObstacleDeflect() {
       this._playTone({ freq: 260, endFreq: 140, duration: 0.14, type: 'triangle', gain: 0.08 });
+    }
+
+    playFailure() {
+      this._playTone({ freq: 240, endFreq: 110, duration: 0.24, type: 'sawtooth', gain: 0.075 });
+      setTimeout(() => {
+        this._playTone({ freq: 165, endFreq: 75, duration: 0.34, type: 'triangle', gain: 0.085 });
+      }, 150);
     }
 
     playVictory() {

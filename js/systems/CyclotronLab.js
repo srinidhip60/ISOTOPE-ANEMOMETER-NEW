@@ -133,6 +133,16 @@
       this.splitLanes = false;
       this.complexRings = false;
 
+      // Subtle floating laboratory ion motes for environmental depth
+      this.ambientMotes = Array.from({ length: 24 }, () => ({
+        x: Math.random() * this.width,
+        y: Math.random() * this.height,
+        r: 0.9 + Math.random() * 1.4,
+        speedY: -5 - Math.random() * 9,
+        driftPhase: Math.random() * Math.PI * 2,
+        alpha: 0.14 + Math.random() * 0.22
+      }));
+
       this.staticLayer = this._buildStaticLayer();
     }
 
@@ -591,12 +601,24 @@
         }
       }
 
+      for (const mote of this.ambientMotes) {
+        mote.y += mote.speedY * dt;
+        mote.x += Math.sin(this.time * 0.9 + mote.driftPhase) * 6 * dt;
+        if (mote.y < 10) {
+          mote.y = this.height - 10;
+          mote.x = Math.random() * this.width;
+        }
+      }
+
       for (const rotor of this.rotors) {
         rotor.update(dt, windField, level, sector, thermalState);
       }
 
       for (const gauge of this.gauges) {
-        gauge.update(dt, windField, level, sector, thermalState);
+        const newlyBalanced = gauge.update(dt, windField, level, sector, thermalState);
+        if (newlyBalanced && isInteractive && audio) {
+          audio.playGaugeBalance();
+        }
       }
 
       feedback.puzzle = this.puzzle.evaluate(dt, this.gauges, this.rotors, {
@@ -635,6 +657,8 @@
         if (hitLimit) {
           feedback.limitHitRotor = activeRotor;
           if (audio) audio.playLimitClick();
+        } else if (audio) {
+          audio.playRotorStep();
         }
       }
     }
@@ -679,6 +703,8 @@
           if (hitLimit) {
             feedback.limitHitRotor = rotor;
             if (audio) audio.playLimitClick();
+          } else if (audio && Math.abs(delta) > 0.015) {
+            audio.playRotorStep();
           }
         }
         feedback.isDraggingRotor = true;
@@ -703,14 +729,26 @@
       // Blit cached architectural lab layers
       ctx.drawImage(this.staticLayer, 0, 0);
 
-      // Animated layers: cyclotron rings, split lanes, equipment telemetry, gauges, rotors
+      // Animated layers: cyclotron rings, split lanes, ambient motes, equipment, gauges, rotors
       this._renderAnimatedCyclotronRings(ctx);
       if (this.splitLanes) {
         this._renderSplitLaneDivider(ctx);
       }
+      this._renderAmbientMotes(ctx);
       this._renderAnimatedEquipment(ctx);
       this._renderTowerGaugesAndBalance(ctx);
       this._renderRotorPositions(ctx);
+    }
+
+    _renderAmbientMotes(ctx) {
+      ctx.save();
+      for (const mote of this.ambientMotes) {
+        ctx.fillStyle = `rgba(103, 232, 249, ${mote.alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     _renderSplitLaneDivider(ctx) {
@@ -928,6 +966,20 @@
 
     _renderAnimatedEquipment(ctx) {
       const { time, width } = this;
+
+      // Left Cryo Dewar subtle vapor vents (x = 59 & 101, y = 132)
+      ctx.save();
+      for (let v = 0; v < 2; v++) {
+        const vx = 59 + v * 42;
+        const vaporPhase = (time * 0.75 + v * 0.5) % 1;
+        const vy = 128 - vaporPhase * 24;
+        const vaporAlpha = (1 - vaporPhase) * 0.28;
+        ctx.fillStyle = `rgba(103, 232, 249, ${vaporAlpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(vx + Math.sin(time * 2 + v) * 3, vy, 3 + vaporPhase * 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
 
       // Left RF Oscillator live sine wave trace (inside x=46..120, y=334..366)
       ctx.save();
