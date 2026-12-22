@@ -16,7 +16,9 @@
       this.id = id;
       this.x = x;
       this.y = y;
+      this.defaultBaseAngle = baseAngle;
       this.baseAngle = baseAngle;
+      this.invertedMount = false;
 
       this.minOffset = minDeg * DEG_TO_RAD;
       this.maxOffset = maxDeg * DEG_TO_RAD;
@@ -58,7 +60,9 @@
       return Math.round(this.currentOffset * RAD_TO_DEG);
     }
 
-    reset(initialDeg = 0) {
+    reset(initialDeg = 0, inverted = false) {
+      this.invertedMount = Boolean(inverted);
+      this.baseAngle = this.invertedMount ? this.defaultBaseAngle + Math.PI : this.defaultBaseAngle;
       this.setTargetOffset(initialDeg * DEG_TO_RAD);
       this.isDragging = false;
       this.isHovered = false;
@@ -310,6 +314,7 @@
       const deg = this.getAngleDegrees();
       const degText = `${deg >= 0 ? '+' : ''}${deg}°`;
       const dirText = this.spinDirection >= 0 ? 'CW' : 'CCW';
+      const invSuffix = this.invertedMount ? ' INV' : '';
       ctx.font = 'bold 9px "Cascadia Mono", Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = this.isDragging || this.limitHitTimer > 0
@@ -317,7 +322,7 @@
         : this.isSelected || aligned
           ? '#67e8f9'
           : 'rgba(136, 169, 196, 0.85)';
-      ctx.fillText(`${this.id} ${degText} ${dirText}`, 0, 42);
+      ctx.fillText(`${this.id} ${degText} ${dirText}${invSuffix}`, 0, 42);
 
       ctx.restore();
     }

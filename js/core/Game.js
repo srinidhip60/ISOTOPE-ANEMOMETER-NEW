@@ -194,7 +194,7 @@
       this.isotopes = [];
       this.effects.reset();
       this.trails.reset();
-      this.obstacles.reset();
+      this.obstacles.reset(this.activeSector);
       this.windField.reset(this.activeSector);
       this.temperature.reset(this.activeSector);
       this.currentThermalState = this.temperature.getState();

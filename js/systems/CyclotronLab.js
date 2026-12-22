@@ -517,8 +517,9 @@
       const laneRatios =
         (sector && sector.laneTargetRatios) ?? [0.78, 0.86, 0.84, 0.80];
 
+      const invertTrim = Boolean(sector && sector.invertTrimRotors);
       this.rotors.forEach((rotor, idx) => {
-        rotor.reset(initAngles[idx] ?? 0);
+        rotor.reset(initAngles[idx] ?? 0, invertTrim && idx >= 4);
         rotor.isSelected = idx === 0;
       });
       this.selectedRotorIndex = 0;

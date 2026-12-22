@@ -24,6 +24,7 @@
       this.cyclePeriodSec =
         (sector && sector.thermalCycleSec) ?? this.config.CYCLE_PERIOD_SEC;
       this.amplitudeScale = (sector && sector.thermalAmplitudeScale) ?? 1.0;
+      this.advancedThermal = Boolean(sector && sector.advancedThermal);
       this.tempC = this.config.NOMINAL_TEMP_C;
       this.displayTempC = this.config.NOMINAL_TEMP_C;
       this.heatImpulseC = 0;
@@ -53,15 +54,21 @@
       const amplitude = (17 + (level - 1) * 2.5) * this.amplitudeScale * damping;
       const levelBias = (level - 1) * 2.2;
 
-      const wave = Math.sin(this.time * omega) + 0.22 * Math.sin(this.time * omega * 2.1);
+      const harmonic = this.advancedThermal
+        ? Math.sin(this.time * omega) +
+          0.38 * Math.sin(this.time * omega * 2.4) +
+          0.2 * Math.cos(this.time * omega * 4.1)
+        : Math.sin(this.time * omega) + 0.22 * Math.sin(this.time * omega * 2.1);
+
       const targetTempC = G1600.MathUtils.clamp(
-        NOMINAL_TEMP_C + levelBias + amplitude * wave + this.heatImpulseC,
+        NOMINAL_TEMP_C + levelBias + amplitude * harmonic + this.heatImpulseC,
         MIN_TEMP_C,
         MAX_TEMP_C
       );
 
+      const responseRate = this.advancedThermal ? 5.2 : 3.2;
       const prevTempC = this.tempC;
-      this.tempC = G1600.MathUtils.lerp(this.tempC, targetTempC, 1 - Math.exp(-3.2 * dt));
+      this.tempC = G1600.MathUtils.lerp(this.tempC, targetTempC, 1 - Math.exp(-responseRate * dt));
       this.displayTempC = G1600.MathUtils.lerp(
         this.displayTempC,
         this.tempC,

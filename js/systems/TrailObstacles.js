@@ -10,7 +10,9 @@
     { id: 'WEST ROUTE', x1: 248, y1: 215, x2: 248, y2: 385 },
     { id: 'EAST ROUTE', x1: 712, y1: 215, x2: 712, y2: 385 },
     { id: 'NW CHORD', x1: 325, y1: 215, x2: 405, y2: 295 },
-    { id: 'SE CHORD', x1: 555, y1: 305, x2: 635, y2: 385 }
+    { id: 'SE CHORD', x1: 555, y1: 305, x2: 635, y2: 385 },
+    { id: 'NE CHORD', x1: 635, y1: 215, x2: 555, y2: 295 },
+    { id: 'SW CHORD', x1: 405, y1: 305, x2: 325, y2: 385 }
   ]);
 
   /**
@@ -27,9 +29,9 @@
       this.nextRouteCursor = 0;
     }
 
-    reset() {
+    reset(sector = null) {
       this.obstacles.length = 0;
-      this.spawnTimer = 2.6;
+      this.spawnTimer = sector && sector.maxObstacles >= 4 ? 1.1 : 2.6;
       this.probeGraceTimer = 0;
       this.nextRouteCursor = 0;
     }
@@ -43,7 +45,8 @@
 
     _pickAvailableRoute(maxConcurrent) {
       const activeIds = new Set(this.obstacles.map((o) => o.routeId));
-      const poolSize = maxConcurrent >= 3 ? ROUTE_CORRIDORS.length : 4;
+      const poolSize =
+        maxConcurrent >= 4 ? ROUTE_CORRIDORS.length : maxConcurrent >= 3 ? 6 : 4;
       for (let i = 0; i < poolSize; i++) {
         const idx = (this.nextRouteCursor + i) % poolSize;
         const route = ROUTE_CORRIDORS[idx];
