@@ -3,12 +3,14 @@
 
   const G1600 = (window.G1600 = window.G1600 || {});
 
-  // Named chamber routes clear of R-01..R-04 rotor hubs and central spawn
+  // Named chamber routes clear of R-01..R-06 rotor hubs and central spawn
   const ROUTE_CORRIDORS = Object.freeze([
-    { id: 'NORTH ROUTE', x1: 350, y1: 145, x2: 610, y2: 145 },
-    { id: 'SOUTH ROUTE', x1: 350, y1: 455, x2: 610, y2: 455 },
-    { id: 'WEST ROUTE', x1: 250, y1: 215, x2: 250, y2: 385 },
-    { id: 'EAST ROUTE', x1: 710, y1: 215, x2: 710, y2: 385 }
+    { id: 'NORTH ROUTE', x1: 350, y1: 162, x2: 610, y2: 162 },
+    { id: 'SOUTH ROUTE', x1: 350, y1: 438, x2: 610, y2: 438 },
+    { id: 'WEST ROUTE', x1: 248, y1: 215, x2: 248, y2: 385 },
+    { id: 'EAST ROUTE', x1: 712, y1: 215, x2: 712, y2: 385 },
+    { id: 'NW CHORD', x1: 325, y1: 215, x2: 405, y2: 295 },
+    { id: 'SE CHORD', x1: 555, y1: 305, x2: 635, y2: 385 }
   ]);
 
   /**
@@ -32,26 +34,31 @@
       this.nextRouteCursor = 0;
     }
 
-    _getMaxConcurrent(level) {
+    _getMaxConcurrent(level, sector = null) {
+      if (sector && typeof sector.maxObstacles === 'number') {
+        return sector.maxObstacles;
+      }
       return level >= 2 ? 2 : 1;
     }
 
-    _pickAvailableRoute() {
+    _pickAvailableRoute(maxConcurrent) {
       const activeIds = new Set(this.obstacles.map((o) => o.routeId));
-      for (let i = 0; i < ROUTE_CORRIDORS.length; i++) {
-        const idx = (this.nextRouteCursor + i) % ROUTE_CORRIDORS.length;
+      const poolSize = maxConcurrent >= 3 ? ROUTE_CORRIDORS.length : 4;
+      for (let i = 0; i < poolSize; i++) {
+        const idx = (this.nextRouteCursor + i) % poolSize;
         const route = ROUTE_CORRIDORS[idx];
         if (!activeIds.has(route.id)) {
-          this.nextRouteCursor = (idx + 1) % ROUTE_CORRIDORS.length;
+          this.nextRouteCursor = (idx + 1) % poolSize;
           return route;
         }
       }
       return null;
     }
 
-    spawnRouteObstacle(level = 1) {
-      if (this.obstacles.length >= this._getMaxConcurrent(level)) return null;
-      const route = this._pickAvailableRoute();
+    spawnRouteObstacle(level = 1, sector = null) {
+      const maxConcurrent = this._getMaxConcurrent(level, sector);
+      if (this.obstacles.length >= maxConcurrent) return null;
+      const route = this._pickAvailableRoute(maxConcurrent);
       if (!route) return null;
 
       const obs = {
@@ -75,7 +82,7 @@
       return obs;
     }
 
-    update(dt, level = 1, trails = null, isInteractive = true) {
+    update(dt, level = 1, trails = null, isInteractive = true, sector = null) {
       if (this.probeGraceTimer > 0) {
         this.probeGraceTimer = Math.max(0, this.probeGraceTimer - dt);
       }
@@ -83,8 +90,10 @@
       if (isInteractive) {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
-          this.spawnRouteObstacle(level);
-          this.spawnTimer = Math.max(3.6, this.config.SPAWN_INTERVAL_SEC - (level - 1) * 0.35);
+          this.spawnRouteObstacle(level, sector);
+          const baseInterval =
+            (sector && sector.obstacleIntervalSec) ?? this.config.SPAWN_INTERVAL_SEC;
+          this.spawnTimer = Math.max(3.2, baseInterval - (level - 1) * 0.25);
         }
       }
 

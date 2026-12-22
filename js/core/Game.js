@@ -364,7 +364,7 @@
       const localFlow = this.probe.update(dt, this.input, this.windField, allowProbeSteering);
 
       const allowObstacles = isPlaying && activeSector.allowObstacles !== false;
-      this.obstacles.update(dt, activeLevel, this.trails, allowObstacles);
+      this.obstacles.update(dt, activeLevel, this.trails, allowObstacles, activeSector);
 
       if (isPlaying) {
         const obsHit = this.obstacles.resolveProbeCollision(this.probe);

@@ -20,37 +20,43 @@
       this.cy = height / 2;
       this.time = 0;
 
-      // 4 independent interactive anemometer cup rotors flanking the cyclotron ring
+      // 4 primary corner rotors + 2 additional Level 3/4 vortex trim rotors (R-05, R-06)
       const initAngles = G1600.CONFIG.PUZZLE.INITIAL_ROTOR_ANGLES_DEG;
-      const mounts = [
+      const baseMounts = [
         { id: 'R-01', x: 255, y: 125, phase: 0.0, initialDeg: initAngles[0] },
         { id: 'R-02', x: 705, y: 125, phase: 1.4, initialDeg: initAngles[1] },
         { id: 'R-03', x: 255, y: 475, phase: 2.8, initialDeg: initAngles[2] },
         { id: 'R-04', x: 705, y: 475, phase: 4.2, initialDeg: initAngles[3] }
       ];
-      this.rotors = mounts.map(
-        (m) =>
-          new G1600.CupRotor({
-            id: m.id,
-            x: m.x,
-            y: m.y,
-            baseAngle: Math.atan2(this.cy - m.y, this.cx - m.x),
-            minDeg: -135,
-            maxDeg: 135,
-            initialDeg: m.initialDeg,
-            phase: m.phase
-          })
-      );
+      const extraMounts = [
+        { id: 'R-05', x: 480, y: 94, phase: 0.7, initialDeg: -82 },
+        { id: 'R-06', x: 480, y: 506, phase: 3.5, initialDeg: 88 }
+      ];
+
+      const makeRotor = (m) =>
+        new G1600.CupRotor({
+          id: m.id,
+          x: m.x,
+          y: m.y,
+          baseAngle: Math.atan2(this.cy - m.y, this.cx - m.x),
+          minDeg: -135,
+          maxDeg: 135,
+          initialDeg: m.initialDeg,
+          phase: m.phase
+        });
+
+      this.baseRotors = baseMounts.map(makeRotor);
+      this.extraRotors = extraMounts.map(makeRotor);
+      this.rotors = [...this.baseRotors];
 
       this.selectedRotorIndex = 0;
       this.rotors[0].isSelected = true;
       this.dragState = { rotor: null, prevPointerAngle: 0 };
 
-      // 4 animated wind-speed gauges mounted inside the Left (TOWER-A) & Right (TOWER-B) bays
-      // Pairs share an equal 0.82 mean target ratio so balanced gauges harmonize TOWER-A & TOWER-B
+      // 4 primary bay gauges + 2 compact upper-tower gauges (C1, C2) for Level 3/4 extra rotors
       const leftBayX = 29;
       const rightBayX = this.width - 133;
-      this.gauges = [
+      this.baseGauges = [
         new G1600.TowerGauge({
           id: 'G-A1',
           label: 'A1',
@@ -59,7 +65,7 @@
           y: 235,
           width: 104,
           height: 84,
-          rotor: this.rotors[0],
+          rotor: this.baseRotors[0],
           targetRatio: 0.78
         }),
         new G1600.TowerGauge({
@@ -70,7 +76,7 @@
           y: 436,
           width: 104,
           height: 84,
-          rotor: this.rotors[2],
+          rotor: this.baseRotors[2],
           targetRatio: 0.86
         }),
         new G1600.TowerGauge({
@@ -81,7 +87,7 @@
           y: 235,
           width: 104,
           height: 84,
-          rotor: this.rotors[1],
+          rotor: this.baseRotors[1],
           targetRatio: 0.84
         }),
         new G1600.TowerGauge({
@@ -92,13 +98,40 @@
           y: 436,
           width: 104,
           height: 84,
-          rotor: this.rotors[3],
+          rotor: this.baseRotors[3],
           targetRatio: 0.80
         })
       ];
 
+      this.extraGauges = [
+        new G1600.TowerGauge({
+          id: 'G-C1',
+          label: 'C1',
+          towerId: 'TOWER-A',
+          x: leftBayX,
+          y: 52,
+          width: 104,
+          height: 74,
+          rotor: this.extraRotors[0],
+          targetRatio: 0.95
+        }),
+        new G1600.TowerGauge({
+          id: 'G-C2',
+          label: 'C2',
+          towerId: 'TOWER-B',
+          x: rightBayX,
+          y: 52,
+          width: 104,
+          height: 74,
+          rotor: this.extraRotors[1],
+          targetRatio: 0.62
+        })
+      ];
+
+      this.gauges = [...this.baseGauges];
       this.puzzle = new G1600.PuzzleObjective();
       this.splitLanes = false;
+      this.complexRings = false;
 
       this.staticLayer = this._buildStaticLayer();
     }
@@ -465,6 +498,15 @@
     resetRotors(sector = null) {
       this.clearInteractionState();
       this.splitLanes = Boolean(sector && sector.splitLanes);
+      this.complexRings = Boolean(sector && sector.complexRings);
+      const useExtra = Boolean(sector && sector.extraRotors);
+
+      this.rotors = useExtra
+        ? [...this.baseRotors, ...this.extraRotors]
+        : [...this.baseRotors];
+      this.gauges = useExtra
+        ? [...this.baseGauges, ...this.extraGauges]
+        : [...this.baseGauges];
 
       const initAngles =
         (sector && sector.initialRotorAnglesDeg) ??
@@ -686,14 +728,23 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Dual-target lane badges flanking the chamber center
+      // Dual-target / vortex lane badges flanking the chamber center
+      const isVortex6 = this.rotors.length > 4;
       ctx.font = 'bold 8.5px "Cascadia Mono", Consolas, monospace';
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(103, 232, 249, 0.78)';
-      ctx.fillText('LANE-A // HIGH-FLUX SYNC (A1 ↔ B1)', leftX + 6, cy - 8);
+      ctx.fillText(
+        isVortex6 ? 'LANE-A // VORTEX SHEAR (C1·A1·B1)' : 'LANE-A // HIGH-FLUX SYNC (A1 ↔ B1)',
+        leftX + 6,
+        cy - 8
+      );
 
       ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
-      ctx.fillText('LANE-B // LOW-FLUX SYNC (A2 ↔ B2)', leftX + 6, cy + 15);
+      ctx.fillText(
+        isVortex6 ? 'LANE-B // COUNTER-SHEAR (A2·B2·C2)' : 'LANE-B // LOW-FLUX SYNC (A2 ↔ B2)',
+        leftX + 6,
+        cy + 15
+      );
 
       ctx.restore();
     }
@@ -800,6 +851,55 @@
         ctx.fill();
       }
       ctx.restore();
+
+      // Complex harmonic containment rings for Level 3+ Vortex Chamber
+      if (this.complexRings) {
+        // Inner hex-phase ring (r = 92)
+        ctx.save();
+        ctx.rotate(time * 0.42);
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.36)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([10, 12]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 92, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI * 2 * i) / 6;
+          ctx.fillStyle = i % 2 === 0 ? '#22d3ee' : '#fb923c';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 92, Math.sin(a) * 92, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Mid elliptical vortex induction ring
+        ctx.save();
+        ctx.rotate(-time * 0.32);
+        ctx.scale(1.12, 0.88);
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.3)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([20, 14]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 138, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Outer segmented harmonic stator ring (r = 232)
+        ctx.save();
+        ctx.rotate(time * 0.11);
+        for (let s = 0; s < 8; s++) {
+          const start = (Math.PI * 2 * s) / 8 + 0.08;
+          const end = start + Math.PI / 5;
+          ctx.strokeStyle = s % 2 === 0 ? 'rgba(34, 211, 238, 0.35)' : 'rgba(251, 146, 60, 0.32)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 232, start, end);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // Radar / phase calibration sweep inside cyclotron pit
       const sweepAngle = time * 0.55;

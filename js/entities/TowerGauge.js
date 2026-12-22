@@ -88,8 +88,9 @@
     render(ctx, time) {
       const { x, y, width, height } = this;
       const cx = x + width / 2;
-      const dialCy = y + 43;
-      const dialRadius = 26;
+      const isCompact = height < 80;
+      const dialCy = y + (isCompact ? 37 : 43);
+      const dialRadius = isCompact ? 21 : 26;
 
       ctx.save();
 
@@ -198,13 +199,13 @@
 
       // Numerical reading (actual m/s) inside lower dial space
       ctx.fillStyle = this.isBalanced ? '#67e8f9' : '#fb923c';
-      ctx.font = 'bold 11px "Cascadia Mono", Consolas, monospace';
+      ctx.font = `bold ${isCompact ? 10 : 11}px "Cascadia Mono", Consolas, monospace`;
       ctx.textAlign = 'center';
-      ctx.fillText(`${this.displaySpeed.toFixed(1)}`, cx, dialCy + 13);
+      ctx.fillText(`${this.displaySpeed.toFixed(1)}`, cx, dialCy + (isCompact ? 11 : 13));
 
       ctx.fillStyle = 'rgba(136, 169, 196, 0.72)';
       ctx.font = '7px "Cascadia Mono", Consolas, monospace';
-      ctx.fillText('m/s', cx, dialCy + 21);
+      ctx.fillText('m/s', cx, dialCy + (isCompact ? 18 : 21));
 
       // Footer row: Target value + Balanced/Unbalanced tag
       ctx.font = 'bold 8px "Cascadia Mono", Consolas, monospace';

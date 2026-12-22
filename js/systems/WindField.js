@@ -17,6 +17,7 @@
       this.gustStrength = 0;
       this.turbulenceFactor = 1.0;
       this.splitLanes = false;
+      this.vortexMode = false;
       this.streamlines = this._createStreamlines(46);
     }
 
@@ -40,6 +41,7 @@
       this.gustStrength = 0;
       this.turbulenceFactor = 1.0;
       this.splitLanes = Boolean(sector && sector.splitLanes);
+      this.vortexMode = Boolean(sector && sector.vortexMode);
     }
 
     update(dt, level, turbulenceFactor = 1.0, thermalState = null) {
@@ -83,8 +85,20 @@
       const laneAngle = G1600.MathUtils.lerp(upperAngle, lowerAngle, blend);
       const laneSpeedScale = G1600.MathUtils.lerp(1.08, 0.92, blend);
 
-      const vx = Math.cos(laneAngle) * this.baseSpeed * laneSpeedScale + waveX;
-      const vy = Math.sin(laneAngle) * this.baseSpeed * laneSpeedScale + waveY;
+      let vx = Math.cos(laneAngle) * this.baseSpeed * laneSpeedScale + waveX;
+      let vy = Math.sin(laneAngle) * this.baseSpeed * laneSpeedScale + waveY;
+
+      // Add cyclotron vortex curl for Level 3+ Vortex Chamber
+      if (this.vortexMode) {
+        const dx = x - this.width * 0.5;
+        const dy = y - this.height * 0.5;
+        const dist = Math.hypot(dx, dy) || 1;
+        const swirlMag = Math.min(48, dist * 0.18) * this.turbulenceFactor;
+        const swirlDir = Math.sin(this.time * 0.22) >= -0.3 ? 1 : -1;
+        vx += (-dy / dist) * swirlMag * swirlDir;
+        vy += (dx / dist) * swirlMag * swirlDir;
+      }
+
       return { vx, vy, speed: Math.hypot(vx, vy) };
     }
 

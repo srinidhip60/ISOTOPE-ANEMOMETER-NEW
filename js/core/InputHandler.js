@@ -92,6 +92,10 @@
         this.actions.selectRotorIndex = 2;
       } else if (code === 'Digit4') {
         this.actions.selectRotorIndex = 3;
+      } else if (code === 'Digit5') {
+        this.actions.selectRotorIndex = 4;
+      } else if (code === 'Digit6') {
+        this.actions.selectRotorIndex = 5;
       }
     }
 

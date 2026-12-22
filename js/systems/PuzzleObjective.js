@@ -84,15 +84,20 @@
       const towerDelta = Math.abs(towerAAvg - towerBAvg);
       const towersMatched = towerDelta <= this.interTowerTolerance;
 
-      // Dual-target lane comparison: Lane-A (A1 vs B1) & Lane-B (A2 vs B2)
+      // Dual-target lane comparison when opposing lane gauges share matched lane targets
       const gA1 = gauges.find((g) => g.id === 'G-A1');
       const gB1 = gauges.find((g) => g.id === 'G-B1');
       const gA2 = gauges.find((g) => g.id === 'G-A2');
       const gB2 = gauges.find((g) => g.id === 'G-B2');
       const laneADelta = gA1 && gB1 ? Math.abs(gA1.displaySpeed - gB1.displaySpeed) : 0;
       const laneBDelta = gA2 && gB2 ? Math.abs(gA2.displaySpeed - gB2.displaySpeed) : 0;
+      const symmetricLaneTargets =
+        Boolean(gA1 && gB1 && gA2 && gB2) &&
+        Math.abs(gA1.targetRatio - gB1.targetRatio) < 0.05 &&
+        Math.abs(gA2.targetRatio - gB2.targetRatio) < 0.05;
       const lanesSynced =
         !this.splitLanes ||
+        !symmetricLaneTargets ||
         (laneADelta <= this.interTowerTolerance && laneBDelta <= this.interTowerTolerance);
 
       const tol = this.targetTolerance;
@@ -151,9 +156,10 @@
         statusMessage = `HOLD EQUILIBRIUM (${remaining.toFixed(1)}s)`;
       } else if (allGaugesBalanced && (!towersMatched || !lanesSynced)) {
         this.statusCode = 'UNBALANCED';
-        statusMessage = this.splitLanes
-          ? `SYNC LANES (A:${laneADelta.toFixed(1)} B:${laneBDelta.toFixed(1)})`
-          : `EQUALIZE TOWERS (Δ ${towerDelta.toFixed(1)} m/s)`;
+        statusMessage =
+          this.splitLanes && symmetricLaneTargets
+            ? `SYNC LANES (A:${laneADelta.toFixed(1)} B:${laneBDelta.toFixed(1)})`
+            : `EQUALIZE TOWERS (Δ ${towerDelta.toFixed(1)} m/s)`;
       } else {
         this.statusCode = 'UNBALANCED';
         statusMessage = `GAUGES ${balancedGauges}/${gauges.length} · Δ ${towerDelta.toFixed(1)} m/s`;
