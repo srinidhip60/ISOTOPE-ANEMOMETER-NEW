@@ -19,11 +19,12 @@
       this.rotor = rotor;
       this.targetRatio = targetRatio;
 
-      this.maxScale = 18.0; // m/s dial full-scale
+      this.maxScale = G1600.WindPhysics.CONSTANTS.MAX_GAUGE_MS; // m/s dial full-scale
       this.tolerance = 1.15; // ±m/s balanced window
 
-      this.actualSpeed = 0;
-      this.displaySpeed = 0;
+      this.actualSpeed = 5.0;
+      this.displaySpeed = 5.0;
+      this.needleVelocity = 0;
       this.targetSpeed = 6.5;
       this.displayTargetSpeed = 6.5;
       this.envSpeed = 0;
@@ -33,51 +34,35 @@
 
     reset() {
       this.displaySpeed = this.actualSpeed;
+      this.needleVelocity = 0;
     }
 
     /**
-     * Calculates wind speed from rotor angle, rotor angular momentum,
-     * and local environmental airflow conditions.
+     * Reads smooth rotor-coupled wind speed and computes reachable target
+     * speed using the unified WindPhysics solver.
      */
-    update(dt, windField, level = 1) {
+    update(dt, windField, level = 1, sector = null) {
       const flow = windField.sampleAt(this.rotor.x, this.rotor.y);
-      const windAngle = Math.atan2(flow.vy, flow.vx);
-      const rotorAngle = this.rotor.getWorldAngle();
-      const angleDiff = Math.atan2(
-        Math.sin(windAngle - rotorAngle),
-        Math.cos(windAngle - rotorAngle)
-      );
+      this.envSpeed = G1600.WindPhysics.pxToMs(flow.speed);
+      this.actualSpeed = this.rotor.measuredWindMs;
 
-      // Environmental speed in m/s at this station
-      this.envSpeed = flow.speed / 11.5;
+      this.targetSpeed = G1600.WindPhysics.computeReachableTargetMs({
+        flow,
+        level,
+        sector,
+        targetRatio: this.targetRatio
+      });
 
-      // Aerodynamic capture efficiency from rotor deflection angle (0.28..1.0)
-      const cosineMatch = (Math.cos(angleDiff) + 1) * 0.5;
-      const angleFactor = 0.28 + 0.72 * Math.pow(cosineMatch, 1.15);
-
-      // Slight transient perturbation from manual rotor movement
-      const transient = Math.min(0.6, Math.abs(this.rotor.offsetVelocity) * 0.08);
-      this.actualSpeed = G1600.MathUtils.clamp(
-        this.envSpeed * angleFactor + transient,
-        0,
-        this.maxScale
-      );
-
-      // Target speed scales smoothly with chamber level / nominal environmental wind
-      const nominalWindMs = (72 + (level - 1) * 14) / 11.5;
-      this.targetSpeed = G1600.MathUtils.clamp(
-        nominalWindMs * this.targetRatio,
-        2.2,
-        this.maxScale - 1.5
-      );
-
-      // Smooth needle interpolation
-      const needleSmoothing = 1 - Math.exp(-9 * dt);
-      this.displaySpeed = G1600.MathUtils.lerp(
+      // Critically-damped 2nd-order spring needle motion for realistic response
+      const needleStep = G1600.WindPhysics.stepSpringDamper(
         this.displaySpeed,
+        this.needleVelocity,
         this.actualSpeed,
-        needleSmoothing
+        dt
       );
+      this.displaySpeed = G1600.MathUtils.clamp(needleStep.value, 0, this.maxScale);
+      this.needleVelocity = needleStep.velocity;
+
       this.displayTargetSpeed = G1600.MathUtils.lerp(
         this.displayTargetSpeed,
         this.targetSpeed,

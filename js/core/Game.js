@@ -259,9 +259,11 @@
 
       this.ambientClock += dt;
       const isPlaying = this.state === STATE.PLAYING;
-      const activeLevel = isPlaying ? this.level : this.menu.getSelectedSector().startLevel;
+      const activeSector = isPlaying ? this.activeSector : this.menu.getSelectedSector();
+      const activeLevel = isPlaying ? this.level : activeSector.startLevel;
+      const turbulenceFactor = isPlaying ? 1 - this.lab.getBalancedGaugeCount() * 0.06 : 1.0;
 
-      this.windField.update(dt, activeLevel);
+      this.windField.update(dt, activeLevel, turbulenceFactor);
       const rotorFeedback = this.lab.update(
         dt,
         this.windField,
@@ -269,7 +271,8 @@
         isPlaying,
         this.audio,
         this.canvas,
-        activeLevel
+        activeLevel,
+        activeSector
       );
 
       // Keep main probe steady while actively grabbing/dragging a rotor gimbal
@@ -334,7 +337,7 @@
       if (isPlaying) {
         const driftMultiplier = this.activeSector.driftMultiplier || 1;
         const balancedGauges = this.lab.getBalancedGaugeCount();
-        const towerStabilization = 1 - balancedGauges * 0.08;
+        const towerStabilization = 1 - balancedGauges * 0.07;
         const drift =
           (G1600.CONFIG.CHAMBER.PASSIVE_DRIFT_PER_SEC + (this.level - 1) * 0.25) *
           driftMultiplier *
@@ -401,7 +404,7 @@
       this.dom.score.textContent = String(this.score).padStart(4, '0');
       this.dom.level.textContent = String(displayLevel).padStart(2, '0');
       this.dom.rpm.textContent = `${this.probe.rpm} RPM`;
-      this.dom.wind.textContent = `${(windSpeedPx / 12).toFixed(1)} m/s`;
+      this.dom.wind.textContent = `${G1600.WindPhysics.pxToMs(windSpeedPx).toFixed(1)} m/s`;
 
       const pct = Math.round(this.stability);
       this.dom.stabilityText.textContent = `${pct}%`;

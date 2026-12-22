@@ -501,7 +501,7 @@
       return towerGauges.length > 0 && towerGauges.every((g) => g.isBalanced);
     }
 
-    update(dt, windField, input = null, isInteractive = false, audio = null, canvas = null, level = 1) {
+    update(dt, windField, input = null, isInteractive = false, audio = null, canvas = null, level = 1, sector = null) {
       this.time += dt;
 
       const feedback = {
@@ -530,11 +530,11 @@
       }
 
       for (const rotor of this.rotors) {
-        rotor.update(dt, windField);
+        rotor.update(dt, windField, level, sector);
       }
 
       for (const gauge of this.gauges) {
-        gauge.update(dt, windField, level);
+        gauge.update(dt, windField, level, sector);
       }
 
       return feedback;

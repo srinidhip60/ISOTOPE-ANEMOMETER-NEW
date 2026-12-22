@@ -84,25 +84,21 @@
         this.y = clamp(this.y, pad, cfg.LOGICAL_HEIGHT - pad);
       }
 
-      // Compute relative wind velocity across the anemometer cups
+      // Compute relative wind kinematics using the unified WindPhysics solver
       const flow = windField.sampleAt(this.x, this.y);
-      const relVx = flow.vx - this.vx * 0.35;
-      const relVy = flow.vy - this.vy * 0.35;
-      const relSpeed = Math.hypot(relVx, relVy);
+      const kinematics = G1600.WindPhysics.computeProbeKinematics({
+        flow,
+        probeVx: this.vx,
+        probeVy: this.vy,
+        vaneAngle: this.vaneAngle,
+        isPulsing: this.isPulsing(),
+        currentRpm: this.rpm,
+        dt
+      });
 
-      // Update wind vane alignment & cup rotor angular speed
-      const targetVaneAngle = Math.atan2(flow.vy, flow.vx);
-      const angleDiff = Math.atan2(
-        Math.sin(targetVaneAngle - this.vaneAngle),
-        Math.cos(targetVaneAngle - this.vaneAngle)
-      );
-      this.vaneAngle += angleDiff * Math.min(1, dt * 6);
-
-      const angularSpeed = 2.2 + relSpeed * 0.085 + (this.isPulsing() ? 10 : 0);
-      this.rotorAngle = (this.rotorAngle + angularSpeed * dt) % (Math.PI * 2);
-
-      const instantRpm = Math.round((angularSpeed / (Math.PI * 2)) * 60 * 8);
-      this.rpm = Math.round(lerp(this.rpm, instantRpm, Math.min(1, dt * 8)));
+      this.vaneAngle = kinematics.vaneAngle;
+      this.rotorAngle = (this.rotorAngle + kinematics.angularSpeed * dt) % (Math.PI * 2);
+      this.rpm = kinematics.rpm;
       if (this.rpm > this.peakRpm) {
         this.peakRpm = this.rpm;
       }

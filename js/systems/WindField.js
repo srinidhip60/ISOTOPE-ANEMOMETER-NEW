@@ -15,6 +15,7 @@
       this.baseSpeed = 75;
       this.angle = 0.15;
       this.gustStrength = 0;
+      this.turbulenceFactor = 1.0;
       this.streamlines = this._createStreamlines(46);
     }
 
@@ -36,13 +37,16 @@
       this.baseSpeed = 75;
       this.angle = 0.15;
       this.gustStrength = 0;
+      this.turbulenceFactor = 1.0;
     }
 
-    update(dt, level) {
+    update(dt, level, turbulenceFactor = 1.0) {
       this.time += dt;
+      this.turbulenceFactor = G1600.MathUtils.clamp(turbulenceFactor, 0.7, 1.2);
       // Gently oscillate wind direction and ramp base speed with calibration level
       this.angle = Math.sin(this.time * 0.24) * 0.55 + Math.cos(this.time * 0.11) * 0.35;
-      this.gustStrength = Math.max(0, Math.sin(this.time * 0.7)) * (18 + level * 7);
+      this.gustStrength =
+        Math.max(0, Math.sin(this.time * 0.7)) * (18 + level * 7) * this.turbulenceFactor;
       this.baseSpeed = 72 + (level - 1) * 14 + this.gustStrength;
 
       for (const line of this.streamlines) {
@@ -58,8 +62,8 @@
     }
 
     sampleAt(x, y) {
-      const waveX = Math.sin(y * 0.011 + this.time * 1.4) * 26;
-      const waveY = Math.cos(x * 0.009 - this.time * 1.1) * 30;
+      const waveX = Math.sin(y * 0.011 + this.time * 1.4) * 26 * this.turbulenceFactor;
+      const waveY = Math.cos(x * 0.009 - this.time * 1.1) * 30 * this.turbulenceFactor;
       const vx = Math.cos(this.angle) * this.baseSpeed + waveX;
       const vy = Math.sin(this.angle) * this.baseSpeed + waveY;
       return { vx, vy, speed: Math.hypot(vx, vy) };

@@ -31,6 +31,9 @@
       this.spinSpeed = 2.0;
       this.manualBoost = 0;
       this.rpm = 0;
+      this.captureFactor = 0.6;
+      this.rawMeasuredMs = 5.0;
+      this.measuredWindMs = 5.0;
 
       // Interactive & visual feedback state
       this.hitRadius = 30;
@@ -103,7 +106,7 @@
       return Math.hypot(px - this.x, py - this.y) <= this.hitRadius;
     }
 
-    update(dt, windField) {
+    update(dt, windField, level = 1, sector = null) {
       if (this.limitHitTimer > 0) {
         this.limitHitTimer = Math.max(0, this.limitHitTimer - dt);
       }
@@ -120,31 +123,29 @@
       // Decay manual drag/key torque boost
       this.manualBoost *= Math.exp(-4.5 * dt);
 
-      // Sample local wind vector and compute independent spin direction & alignment
+      // Delegate wind-rotor aerodynamic coupling to unified WindPhysics solver
       const flow = windField.sampleAt(this.x, this.y);
-      const windAngle = Math.atan2(flow.vy, flow.vx);
-      const rotorAngle = this.getWorldAngle();
-      const angleDiff = Math.atan2(
-        Math.sin(windAngle - rotorAngle),
-        Math.cos(windAngle - rotorAngle)
-      );
+      const kinematics = G1600.WindPhysics.computeRotorKinematics({
+        flow,
+        rotorAngle: this.getWorldAngle(),
+        manualBoost: this.manualBoost,
+        offsetVelocity: this.offsetVelocity,
+        currentSpinSpeed: this.spinSpeed,
+        currentMeasuredMs: this.measuredWindMs,
+        level,
+        sector,
+        dt
+      });
 
-      // Alignment ranges 0..1 (1 = facing directly with/into local wind axis)
-      this.alignment = (Math.cos(angleDiff) + 1) * 0.5;
-
-      // Cross product determines torque direction (+1 CW vs -1 CCW) across the rotor cups
-      const cross = Math.sin(angleDiff);
-      const windTorque = (1.6 + flow.speed * 0.048) * (cross >= -0.18 ? 1 : -1);
-      const targetSpin = windTorque + this.manualBoost;
-
-      this.spinSpeed = G1600.MathUtils.lerp(this.spinSpeed, targetSpin, Math.min(1, dt * 8));
-      if (Math.abs(this.spinSpeed) > 0.08) {
-        this.spinDirection = this.spinSpeed >= 0 ? 1 : -1;
-      }
+      this.alignment = kinematics.alignment;
+      this.captureFactor = kinematics.captureFactor;
+      this.spinSpeed = kinematics.spinSpeed;
+      this.spinDirection = kinematics.spinDirection;
+      this.rpm = kinematics.rpm;
+      this.rawMeasuredMs = kinematics.rawMeasuredMs;
+      this.measuredWindMs = kinematics.measuredWindMs;
 
       this.cupAngle = (this.cupAngle + this.spinSpeed * dt) % (Math.PI * 2);
-      const rawRpm = Math.round((Math.abs(this.spinSpeed) / (Math.PI * 2)) * 60 * 6);
-      this.rpm = Math.round(G1600.MathUtils.lerp(this.rpm, rawRpm, Math.min(1, dt * 8)));
     }
 
     render(ctx, centerX, centerY, time) {
