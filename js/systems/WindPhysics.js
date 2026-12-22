@@ -144,8 +144,9 @@
      */
     computeReachableTargetMs({ flow, level = 1, sector = null, thermalState = null, targetRatio = 0.8 }) {
       const env = this.computeEnvironment(flow, level, sector, thermalState);
-      const minReachable = env.envSpeedMs * this.CONSTANTS.MIN_CAPTURE_EFFICIENCY * env.airDensity;
-      const maxReachable = env.envSpeedMs * env.airDensity;
+      const blendedEnvMs = env.nominalSpeedMs * 0.65 + env.envSpeedMs * 0.35;
+      const minReachable = blendedEnvMs * this.CONSTANTS.MIN_CAPTURE_EFFICIENCY * env.airDensity;
+      const maxReachable = blendedEnvMs * env.airDensity;
 
       const nominalTarget = env.nominalSpeedMs * env.airDensity * targetRatio;
       const safeMin = Math.min(maxReachable, minReachable + 0.35);

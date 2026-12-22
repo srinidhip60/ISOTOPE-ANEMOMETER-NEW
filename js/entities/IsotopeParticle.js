@@ -3,6 +3,32 @@
 
   const G1600 = (window.G1600 = window.G1600 || {});
 
+  // Offscreen halo cache avoids creating radial gradients every frame per isotope
+  const HALO_CACHE = new Map();
+
+  function getHaloSprite(color, baseRadius) {
+    const key = `${color}_${baseRadius}`;
+    let sprite = HALO_CACHE.get(key);
+    if (sprite) return sprite;
+
+    const maxR = Math.ceil(baseRadius * 2.5);
+    const size = maxR * 2;
+    sprite = document.createElement('canvas');
+    sprite.width = size;
+    sprite.height = size;
+    const sctx = sprite.getContext('2d');
+    const grad = sctx.createRadialGradient(maxR, maxR, maxR * 0.1, maxR, maxR, maxR);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    sctx.fillStyle = grad;
+    sctx.beginPath();
+    sctx.arc(maxR, maxR, maxR, 0, Math.PI * 2);
+    sctx.fill();
+
+    HALO_CACHE.set(key, sprite);
+    return sprite;
+  }
+
   /**
    * Represents an airborne isotope drifting along the chamber wind field.
    */
@@ -57,18 +83,14 @@
     render(ctx) {
       const pulse = 1 + Math.sin(this.age * 5 + this.phase) * 0.12;
       const r = this.radius * pulse;
+      const halo = getHaloSprite(this.def.color, this.radius);
+      const haloRadius = r * 2.25;
 
       ctx.save();
       ctx.translate(this.x, this.y);
 
-      // Outer glow halo
-      const gradient = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.2);
-      gradient.addColorStop(0, this.def.color);
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = gradient;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 2.2, 0, Math.PI * 2);
-      ctx.fill();
+      // Cached outer glow halo
+      ctx.drawImage(halo, -haloRadius, -haloRadius, haloRadius * 2, haloRadius * 2);
 
       // Core nucleus
       ctx.fillStyle = this.def.color;

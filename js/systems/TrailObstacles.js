@@ -212,11 +212,11 @@
           probe.x = G1600.MathUtils.clamp(probe.x, pad, G1600.CONFIG.LOGICAL_WIDTH - pad);
           probe.y = G1600.MathUtils.clamp(probe.y, pad, G1600.CONFIG.LOGICAL_HEIGHT - pad);
 
-          // Remove inward velocity component and apply gentle outward cushion
+          // Remove inward velocity component cleanly without harsh bounce oscillation
           const inwardDot = probe.vx * nx + probe.vy * ny;
           if (inwardDot < 0) {
-            probe.vx -= 1.35 * inwardDot * nx;
-            probe.vy -= 1.35 * inwardDot * ny;
+            probe.vx -= 1.05 * inwardDot * nx;
+            probe.vy -= 1.05 * inwardDot * ny;
           }
 
           hitResult.collided = true;

@@ -72,20 +72,23 @@
       if (isInteractive) {
         const moveVec = input.getMovementVector();
         if (moveVec.x !== 0 || moveVec.y !== 0) {
-          this.vx = lerp(this.vx, moveVec.x * cfg.PROBE.KEYBOARD_SPEED, dt * cfg.PROBE.DAMPING);
-          this.vy = lerp(this.vy, moveVec.y * cfg.PROBE.KEYBOARD_SPEED, dt * cfg.PROBE.DAMPING);
+          const kAlpha = 1 - Math.exp(-cfg.PROBE.DAMPING * dt);
+          this.vx = lerp(this.vx, moveVec.x * cfg.PROBE.KEYBOARD_SPEED, kAlpha);
+          this.vy = lerp(this.vy, moveVec.y * cfg.PROBE.KEYBOARD_SPEED, kAlpha);
           this.x += this.vx * dt;
           this.y += this.vy * dt;
         } else if (input.pointer.active) {
           const prevX = this.x;
           const prevY = this.y;
-          this.x = lerp(this.x, input.pointer.x, Math.min(1, dt * 14));
-          this.y = lerp(this.y, input.pointer.y, Math.min(1, dt * 14));
+          const pAlpha = 1 - Math.exp(-14 * dt);
+          this.x = lerp(this.x, input.pointer.x, pAlpha);
+          this.y = lerp(this.y, input.pointer.y, pAlpha);
           this.vx = (this.x - prevX) / Math.max(dt, 0.001);
           this.vy = (this.y - prevY) / Math.max(dt, 0.001);
         } else {
-          this.vx *= 0.85;
-          this.vy *= 0.85;
+          const decay = Math.exp(-9 * dt);
+          this.vx *= decay;
+          this.vy *= decay;
         }
 
         const pad = cfg.PROBE.BASE_RADIUS + 8;

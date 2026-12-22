@@ -144,6 +144,7 @@
       }));
 
       this.staticLayer = this._buildStaticLayer();
+      this.staticLightingLayer = this._buildStaticLightingLayer();
     }
 
     /**
@@ -633,11 +634,11 @@
       const explicitIdx = input.consumeSelectRotorIndex();
       if (explicitIdx !== null) {
         feedback.selectedRotor = this.selectRotor(explicitIdx);
-        if (audio) audio.playSelectTick();
+        if (feedback.selectedRotor && audio) audio.playSelectTick();
       } else if (input.consumeAction('cycleRotorRequested')) {
         const nextIdx = (this.selectedRotorIndex + 1) % this.rotors.length;
         feedback.selectedRotor = this.selectRotor(nextIdx);
-        if (audio) audio.playSelectTick();
+        if (feedback.selectedRotor && audio) audio.playSelectTick();
       }
 
       const activeRotor = this.rotors[this.selectedRotorIndex];
@@ -1035,14 +1036,12 @@
       }
     }
 
-    /**
-     * Foreground lighting & vignette pass drawn after gameplay entities
-     * to tie depth together with subtle laboratory illumination.
-     */
-    renderLighting(ctx, thermalState = null) {
+    _buildStaticLightingLayer() {
       const { width, height, cx, cy } = this;
-
-      ctx.save();
+      const offscreen = document.createElement('canvas');
+      offscreen.width = width;
+      offscreen.height = height;
+      const ctx = offscreen.getContext('2d');
 
       // Overhead gantry floodlight cones casting soft cyan luminance onto towers
       const leftCone = ctx.createLinearGradient(110, 28, 110, 280);
@@ -1082,19 +1081,6 @@
       ctx.fillStyle = orangeGlowR;
       ctx.fillRect(width - 190, 70, 190, 200);
 
-      // Soft central cyclotron core luminescence reflecting thermal phase
-      const isExpansion = thermalState ? thermalState.isExpansion : false;
-      const coreGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
-      coreGlow.addColorStop(
-        0,
-        isExpansion ? 'rgba(251, 146, 60, 0.09)' : 'rgba(34, 211, 238, 0.09)'
-      );
-      coreGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
-      ctx.fillStyle = coreGlow;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 240, 0, Math.PI * 2);
-      ctx.fill();
-
       // Subtle perimeter vignette for layered depth
       const vignette = ctx.createRadialGradient(cx, cy, 260, cx, cy, 600);
       vignette.addColorStop(0, 'rgba(2, 7, 18, 0)');
@@ -1102,6 +1088,32 @@
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, width, height);
 
+      // Pre-build warm/cool core glow gradients once
+      this.coreGlowWarm = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
+      this.coreGlowWarm.addColorStop(0, 'rgba(251, 146, 60, 0.09)');
+      this.coreGlowWarm.addColorStop(1, 'rgba(251, 146, 60, 0)');
+
+      this.coreGlowCool = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
+      this.coreGlowCool.addColorStop(0, 'rgba(34, 211, 238, 0.09)');
+      this.coreGlowCool.addColorStop(1, 'rgba(34, 211, 238, 0)');
+
+      return offscreen;
+    }
+
+    /**
+     * Foreground lighting & vignette pass drawn after gameplay entities
+     * using cached offscreen gradients for 60fps efficiency.
+     */
+    renderLighting(ctx, thermalState = null) {
+      const { cx, cy } = this;
+      ctx.drawImage(this.staticLightingLayer, 0, 0);
+
+      const isExpansion = thermalState ? thermalState.isExpansion : false;
+      ctx.save();
+      ctx.fillStyle = isExpansion ? this.coreGlowWarm : this.coreGlowCool;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }

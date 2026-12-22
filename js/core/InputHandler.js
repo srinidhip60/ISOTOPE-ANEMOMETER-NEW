@@ -185,6 +185,18 @@
       return value;
     }
 
+    clearActions() {
+      this.pointer.justPressed = false;
+      this.pointer.justReleased = false;
+      this.pointer.isDown = false;
+      this.pointer.active = false;
+      this.actions.pulseRequested = false;
+      this.actions.pauseRequested = false;
+      this.actions.cycleRotorRequested = false;
+      this.actions.resetRotorRequested = false;
+      this.actions.selectRotorIndex = null;
+    }
+
     destroy() {
       window.removeEventListener('keydown', this._onKeyDown);
       window.removeEventListener('keyup', this._onKeyUp);

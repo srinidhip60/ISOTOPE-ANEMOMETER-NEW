@@ -79,7 +79,12 @@
       this.applySettings(this.menu.getSettings());
 
       this._configureCanvasResolution();
-      window.addEventListener('resize', () => this._configureCanvasResolution());
+      window.addEventListener('resize', () => {
+        this._configureCanvasResolution();
+        if (this.state === STATE.PAUSED) {
+          this.render();
+        }
+      });
 
       this._seedAmbientIsotopes(14);
       this._syncOverlays();
@@ -249,8 +254,10 @@
         const dt = Math.min(rawDt, G1600.CONFIG.MAX_DELTA_SEC);
 
         this._processGlobalShortcuts();
-        this.update(dt);
-        this.render();
+        if (this.state !== STATE.PAUSED) {
+          this.update(dt);
+          this.render();
+        }
 
         this.rafId = requestAnimationFrame(tick);
       };
@@ -259,6 +266,7 @@
 
     startNewGame(sector = this.menu.getSelectedSector()) {
       this.audio.unlock();
+      this.input.clearActions();
       this.activeSector = sector || G1600.CONFIG.SECTORS[0];
       this.score = 0;
       this.samplesCollected = 0;
@@ -266,6 +274,9 @@
       this.level = this.baseLevel;
       this.stability = G1600.CONFIG.CHAMBER.INITIAL_STABILITY;
       this.spawnTimer = 0.2;
+      this.finalSequence.elapsed = 0;
+      this.finalSequence.waveTimer = 0;
+      this.finalSequence.puzzleSnapshot = null;
       this.isotopes = [];
       this.effects.reset();
       this.trails.reset();
@@ -288,6 +299,7 @@
           : `${this.activeSector.code} ACTIVE // ${this.activeSector.name.toUpperCase()}`
       );
       this._syncOverlays();
+      this._updateHud(0, this.lab.puzzle.snapshot);
     }
 
     startNextSector() {
@@ -299,6 +311,7 @@
     }
 
     openLevelTransition(sector) {
+      this.input.clearActions();
       this.pendingTransitionSector = sector;
       this.activeSector = sector;
       this.state = STATE.TRANSITION;
@@ -323,6 +336,7 @@
     }
 
     returnToMenu() {
+      this.input.clearActions();
       this.state = STATE.MENU;
       this.lab.clearInteractionState();
       this.tutorial.hide();

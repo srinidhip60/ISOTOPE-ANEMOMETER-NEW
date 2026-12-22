@@ -25,6 +25,7 @@
         this.dismissBtn.addEventListener('click', () => {
           this.dismissed = true;
           this._syncVisibility();
+          this.dismissBtn.blur();
         });
       }
     }
