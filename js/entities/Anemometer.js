@@ -19,6 +19,7 @@
       this.peakRpm = 0;
       this.pulseCooldown = 0;
       this.pulseTimer = 0;
+      this.deflectFlashTimer = 0;
     }
 
     reset(x, y) {
@@ -31,6 +32,11 @@
       this.peakRpm = 0;
       this.pulseCooldown = 0;
       this.pulseTimer = 0;
+      this.deflectFlashTimer = 0;
+    }
+
+    triggerDeflectFlash() {
+      this.deflectFlashTimer = 0.42;
     }
 
     triggerPulse() {
@@ -58,6 +64,9 @@
       }
       if (this.pulseTimer > 0) {
         this.pulseTimer = Math.max(0, this.pulseTimer - dt);
+      }
+      if (this.deflectFlashTimer > 0) {
+        this.deflectFlashTimer = Math.max(0, this.deflectFlashTimer - dt);
       }
 
       if (isInteractive) {
@@ -121,6 +130,19 @@
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Deflection barrier feedback ring
+      if (this.deflectFlashTimer > 0) {
+        const flashAlpha = Math.min(1, this.deflectFlashTimer / 0.42);
+        ctx.save();
+        ctx.globalAlpha = flashAlpha;
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, cfg.PROBE.BASE_RADIUS + 8, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }

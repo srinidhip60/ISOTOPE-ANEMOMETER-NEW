@@ -36,6 +36,7 @@
       );
       this.effects = new G1600.ParticleEffects();
       this.trails = new G1600.RadioactiveTrails();
+      this.obstacles = new G1600.TrailObstacles();
       this.probe = new G1600.Anemometer(
         G1600.CONFIG.LOGICAL_WIDTH / 2,
         G1600.CONFIG.LOGICAL_HEIGHT / 2
@@ -186,6 +187,7 @@
       this.isotopes = [];
       this.effects.reset();
       this.trails.reset();
+      this.obstacles.reset();
       this.windField.reset();
       this.temperature.reset();
       this.currentThermalState = this.temperature.getState();
@@ -333,6 +335,25 @@
       const allowProbeSteering = isPlaying && !rotorFeedback.isDraggingRotor;
       const localFlow = this.probe.update(dt, this.input, this.windField, allowProbeSteering);
 
+      this.obstacles.update(dt, activeLevel, this.trails, isPlaying);
+
+      if (isPlaying) {
+        const obsHit = this.obstacles.resolveProbeCollision(this.probe);
+        if (obsHit.collided) {
+          this.probe.triggerDeflectFlash();
+          if (obsHit.penalized) {
+            const cost = G1600.CONFIG.OBSTACLES.COLLISION_STABILITY_COST;
+            if (this.stability > 8) {
+              this.stability = Math.max(8, this.stability - cost);
+            }
+            this.audio.playObstacleDeflect();
+            this.effects.emitBurst(obsHit.contactX, obsHit.contactY, '#fb923c', 10);
+            this.effects.emitLabel(obsHit.contactX, obsHit.contactY - 12, 'ROUTE BLOCKED', '#fb923c');
+            this._setStatus(`${obsHit.routeId} BLOCKED // BYPASS OR PULSE TO CLEAR`);
+          }
+        }
+      }
+
       if (rotorFeedback.limitHitRotor) {
         this._setStatus(`${rotorFeedback.limitHitRotor.id} ROTATION LIMIT REACHED (±135°)`);
       } else if (rotorFeedback.selectedRotor) {
@@ -347,8 +368,20 @@
         if (this.probe.triggerPulse()) {
           this.temperature.addPulseHeat();
           this.trails.emitDecayBurst(this.probe.x, this.probe.y, '#67e8f9', 18, 0.55, 1.35);
+          const clearedRoutes = this.obstacles.disperseNearPoint(
+            this.probe.x,
+            this.probe.y,
+            G1600.CONFIG.PROBE.PULSE_RADIUS
+          );
+          if (clearedRoutes > 0) {
+            const bonus = clearedRoutes * 20;
+            this.score += bonus;
+            this.effects.emitLabel(this.probe.x, this.probe.y - 24, `ROUTE CLEARED +${bonus}`, '#67e8f9');
+            this._setStatus('TRAIL OBSTACLE DISPERSED');
+          } else {
+            this._setStatus('CALIBRATION PULSE DISCHARGED');
+          }
           this.audio.playPulse();
-          this._setStatus('CALIBRATION PULSE DISCHARGED');
         }
       }
 
@@ -368,6 +401,7 @@
         iso.update(dt, this.windField, this.trails);
 
         if (isPlaying && iso.active) {
+          this.obstacles.resolveIsotopeCollision(iso);
           this._handleProbeInteraction(iso);
         }
 
@@ -564,6 +598,7 @@
         this.windField.render(ctx);
       }
 
+      this.obstacles.render(ctx, this.ambientClock);
       this.trails.render(ctx);
 
       for (const iso of this.isotopes) {

@@ -57,6 +57,17 @@
       REFERENCE_INTENSITY: 95.0
     },
 
+    OBSTACLES: {
+      WARMUP_SEC: 1.5,
+      HALF_LIFE_SEC: 3.4,
+      ACTIVE_THRESHOLD: 0.24,
+      DISSIPATE_THRESHOLD: 0.06,
+      CORRIDOR_RADIUS: 22,
+      SPAWN_INTERVAL_SEC: 5.5,
+      COLLISION_STABILITY_COST: 5,
+      COLLISION_GRACE_SEC: 1.05
+    },
+
     SECTORS: [
       {
         id: 'sector-01',

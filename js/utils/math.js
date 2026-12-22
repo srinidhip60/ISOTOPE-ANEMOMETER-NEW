@@ -27,6 +27,15 @@
       return Math.hypot(x, y);
     },
 
+    closestPointOnSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return { x: x1, y: y1, t: 0 };
+      const t = this.clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+      return { x: x1 + t * dx, y: y1 + t * dy, t };
+    },
+
     weightedPick(items) {
       const total = items.reduce((sum, item) => sum + (item.weight || 1), 0);
       let roll = Math.random() * total;

@@ -91,6 +91,10 @@
       this._playTone({ freq: 660, endFreq: 760, duration: 0.045, type: 'sine', gain: 0.04 });
     }
 
+    playObstacleDeflect() {
+      this._playTone({ freq: 260, endFreq: 140, duration: 0.14, type: 'triangle', gain: 0.08 });
+    }
+
     playVictory() {
       this._playTone({ freq: 523.25, endFreq: 659.25, duration: 0.14, type: 'triangle', gain: 0.09 });
       setTimeout(() => {
