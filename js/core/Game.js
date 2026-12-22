@@ -162,6 +162,7 @@
       this.isotopes = [];
       this.effects.reset();
       this.windField.reset();
+      this.lab.resetRotors();
       this.probe.reset(
         G1600.CONFIG.LOGICAL_WIDTH / 2,
         G1600.CONFIG.LOGICAL_HEIGHT / 2
@@ -175,6 +176,7 @@
 
     returnToMenu() {
       this.state = STATE.MENU;
+      this.lab.clearInteractionState();
       this.menu.showView('home');
       this._setStatus('STANDBY // SELECT SECTOR OR INITIALIZE PROBE');
       this._syncOverlays();
@@ -183,6 +185,7 @@
     togglePause() {
       if (this.state === STATE.PLAYING) {
         this.state = STATE.PAUSED;
+        this.lab.clearInteractionState();
         this._setStatus('CHAMBER HOLD // SIMULATION PAUSED');
       } else if (this.state === STATE.PAUSED) {
         this.state = STATE.PLAYING;
@@ -259,7 +262,19 @@
       const activeLevel = isPlaying ? this.level : this.menu.getSelectedSector().startLevel;
 
       this.windField.update(dt, activeLevel);
-      this.lab.update(dt, this.windField);
+      const rotorFeedback = this.lab.update(
+        dt,
+        this.windField,
+        this.input,
+        isPlaying,
+        this.audio,
+        this.canvas
+      );
+
+      // Keep main probe steady while actively grabbing/dragging a rotor gimbal
+      if (rotorFeedback.grabbedRotor || rotorFeedback.isDraggingRotor) {
+        this.input.pointer.active = false;
+      }
 
       // Gentle autonomous orbital preview while on the main menu
       if (this.state === STATE.MENU) {
@@ -269,16 +284,24 @@
         this.probe.y = cy + Math.sin(this.ambientClock * 0.7) * 95;
       }
 
-      const localFlow = this.probe.update(dt, this.input, this.windField, isPlaying);
+      const allowProbeSteering = isPlaying && !rotorFeedback.isDraggingRotor;
+      const localFlow = this.probe.update(dt, this.input, this.windField, allowProbeSteering);
 
-      if (isPlaying && this.input.consumeAction('pulseRequested')) {
+      if (rotorFeedback.limitHitRotor) {
+        this._setStatus(`${rotorFeedback.limitHitRotor.id} ROTATION LIMIT REACHED (±135°)`);
+      } else if (rotorFeedback.selectedRotor) {
+        const r = rotorFeedback.selectedRotor;
+        this._setStatus(`${r.id} SELECTED (${r.getAngleDegrees()}°) // DRAG OR Q/E TO ROTATE`);
+      }
+
+      const pulseFromClick = rotorFeedback.clickedEmptyCanvas && this.input.pointerEnabled;
+      const pulseFromKey = this.input.consumeAction('pulseRequested');
+      if (isPlaying && (pulseFromKey || pulseFromClick)) {
         this.audio.unlock();
         if (this.probe.triggerPulse()) {
           this.audio.playPulse();
           this._setStatus('CALIBRATION PULSE DISCHARGED');
         }
-      } else if (!isPlaying) {
-        this.input.consumeAction('pulseRequested');
       }
 
       this.spawnTimer -= dt;
@@ -309,9 +332,12 @@
 
       if (isPlaying) {
         const driftMultiplier = this.activeSector.driftMultiplier || 1;
+        const alignedRotors = this.lab.getAlignedRotorCount();
+        const rotorStabilization = 1 - alignedRotors * 0.06;
         const drift =
           (G1600.CONFIG.CHAMBER.PASSIVE_DRIFT_PER_SEC + (this.level - 1) * 0.25) *
-          driftMultiplier;
+          driftMultiplier *
+          rotorStabilization;
         this.stability = G1600.MathUtils.clamp(this.stability - drift * dt, 0, 100);
 
         if (this.stability <= 0) {

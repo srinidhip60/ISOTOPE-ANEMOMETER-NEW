@@ -20,13 +20,30 @@
       this.cy = height / 2;
       this.time = 0;
 
-      // 4 fixed auxiliary rotor mounts flanking the cyclotron ring
-      this.rotorPositions = [
-        { id: 'R-01', x: 255, y: 125, angle: 0, phase: 0.0 },
-        { id: 'R-02', x: 705, y: 125, angle: 0, phase: 1.4 },
-        { id: 'R-03', x: 255, y: 475, angle: 0, phase: 2.8 },
-        { id: 'R-04', x: 705, y: 475, angle: 0, phase: 4.2 }
+      // 4 independent interactive anemometer cup rotors flanking the cyclotron ring
+      const mounts = [
+        { id: 'R-01', x: 255, y: 125, phase: 0.0 },
+        { id: 'R-02', x: 705, y: 125, phase: 1.4 },
+        { id: 'R-03', x: 255, y: 475, phase: 2.8 },
+        { id: 'R-04', x: 705, y: 475, phase: 4.2 }
       ];
+      this.rotors = mounts.map(
+        (m) =>
+          new G1600.CupRotor({
+            id: m.id,
+            x: m.x,
+            y: m.y,
+            baseAngle: Math.atan2(this.cy - m.y, this.cx - m.x),
+            minDeg: -135,
+            maxDeg: 135,
+            initialDeg: 0,
+            phase: m.phase
+          })
+      );
+
+      this.selectedRotorIndex = 0;
+      this.rotors[0].isSelected = true;
+      this.dragState = { rotor: null, prevPointerAngle: 0 };
 
       this.staticLayer = this._buildStaticLayer();
     }
@@ -390,14 +407,159 @@
       ctx.restore();
     }
 
-    update(dt, windField) {
+    resetRotors() {
+      this.clearInteractionState();
+      this.rotors.forEach((rotor, idx) => {
+        rotor.reset(0);
+        rotor.isSelected = idx === 0;
+      });
+      this.selectedRotorIndex = 0;
+    }
+
+    clearInteractionState() {
+      if (this.dragState.rotor) {
+        this.dragState.rotor.isDragging = false;
+        this.dragState.rotor = null;
+      }
+      for (const rotor of this.rotors) {
+        rotor.isHovered = false;
+      }
+    }
+
+    selectRotor(index) {
+      if (index < 0 || index >= this.rotors.length) return null;
+      this.selectedRotorIndex = index;
+      this.rotors.forEach((rotor, idx) => {
+        rotor.isSelected = idx === index;
+      });
+      return this.rotors[index];
+    }
+
+    getAlignedRotorCount() {
+      return this.rotors.reduce((count, r) => count + (r.alignment >= 0.82 ? 1 : 0), 0);
+    }
+
+    update(dt, windField, input = null, isInteractive = false, audio = null, canvas = null) {
       this.time += dt;
 
-      // Spin the 4 auxiliary rotor mounts proportionally to local wind speed
-      for (const rotor of this.rotorPositions) {
-        const flow = windField.sampleAt(rotor.x, rotor.y);
-        const angularVel = 1.8 + flow.speed * 0.05;
-        rotor.angle = (rotor.angle + angularVel * dt) % (Math.PI * 2);
+      const feedback = {
+        clickedEmptyCanvas: false,
+        isDraggingRotor: false,
+        grabbedRotor: false,
+        selectedRotor: null,
+        limitHitRotor: null
+      };
+
+      if (isInteractive && input) {
+        this._handleKeyboardRotorControls(dt, input, audio, feedback);
+        this._handleMouseRotorDrag(input, audio, canvas, feedback);
+      } else {
+        if (input) {
+          input.consumePointerPress();
+          input.consumePointerRelease();
+          input.consumeSelectRotorIndex();
+          input.consumeAction('cycleRotorRequested');
+          input.consumeAction('resetRotorRequested');
+        }
+        this.clearInteractionState();
+        if (canvas && canvas.style.cursor !== 'crosshair') {
+          canvas.style.cursor = 'crosshair';
+        }
+      }
+
+      for (const rotor of this.rotors) {
+        rotor.update(dt, windField);
+      }
+
+      return feedback;
+    }
+
+    _handleKeyboardRotorControls(dt, input, audio, feedback) {
+      const explicitIdx = input.consumeSelectRotorIndex();
+      if (explicitIdx !== null) {
+        feedback.selectedRotor = this.selectRotor(explicitIdx);
+        if (audio) audio.playSelectTick();
+      } else if (input.consumeAction('cycleRotorRequested')) {
+        const nextIdx = (this.selectedRotorIndex + 1) % this.rotors.length;
+        feedback.selectedRotor = this.selectRotor(nextIdx);
+        if (audio) audio.playSelectTick();
+      }
+
+      const activeRotor = this.rotors[this.selectedRotorIndex];
+      if (!activeRotor) return;
+
+      if (input.consumeAction('resetRotorRequested')) {
+        activeRotor.setTargetOffset(0);
+        if (audio) audio.playSelectTick();
+      }
+
+      const keyDir = input.getRotorRotationDirection();
+      if (keyDir !== 0) {
+        const keyRate = 2.4; // rad/s
+        const hitLimit = activeRotor.rotateBy(keyDir * keyRate * dt);
+        if (hitLimit) {
+          feedback.limitHitRotor = activeRotor;
+          if (audio) audio.playLimitClick();
+        }
+      }
+    }
+
+    _handleMouseRotorDrag(input, audio, canvas, feedback) {
+      const { x: px, y: py } = input.pointer;
+      const pressed = input.consumePointerPress();
+      const released = input.consumePointerRelease();
+
+      if (released && this.dragState.rotor) {
+        this.dragState.rotor.isDragging = false;
+        this.dragState.rotor = null;
+      }
+
+      if (pressed) {
+        const hitIndex = this.rotors.findIndex((r) => r.containsPoint(px, py));
+        if (hitIndex !== -1) {
+          const rotor = this.selectRotor(hitIndex);
+          rotor.isDragging = true;
+          this.dragState.rotor = rotor;
+          this.dragState.prevPointerAngle = Math.atan2(py - rotor.y, px - rotor.x);
+          feedback.grabbedRotor = true;
+          feedback.selectedRotor = rotor;
+          if (audio) audio.playSelectTick();
+        } else {
+          feedback.clickedEmptyCanvas = true;
+        }
+      }
+
+      if (this.dragState.rotor && input.pointer.isDown) {
+        const rotor = this.dragState.rotor;
+        const dist = Math.hypot(px - rotor.x, py - rotor.y);
+        if (dist > 6) {
+          const curAngle = Math.atan2(py - rotor.y, px - rotor.x);
+          const delta = Math.atan2(
+            Math.sin(curAngle - this.dragState.prevPointerAngle),
+            Math.cos(curAngle - this.dragState.prevPointerAngle)
+          );
+          this.dragState.prevPointerAngle = curAngle;
+          const hitLimit = rotor.rotateBy(delta);
+          if (hitLimit) {
+            feedback.limitHitRotor = rotor;
+            if (audio) audio.playLimitClick();
+          }
+        }
+        feedback.isDraggingRotor = true;
+      }
+
+      let anyHovered = false;
+      for (const rotor of this.rotors) {
+        rotor.isHovered = !this.dragState.rotor && rotor.containsPoint(px, py);
+        if (rotor.isHovered) anyHovered = true;
+      }
+
+      if (canvas) {
+        canvas.style.cursor = this.dragState.rotor
+          ? 'grabbing'
+          : anyHovered
+            ? 'grab'
+            : 'crosshair';
       }
     }
 
@@ -524,71 +686,8 @@
 
     _renderRotorPositions(ctx) {
       const { cx, cy, time } = this;
-
-      for (const rotor of this.rotorPositions) {
-        ctx.save();
-
-        // Faint calibration sightline toward cyclotron center
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.1)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 8]);
-        ctx.beginPath();
-        ctx.moveTo(rotor.x, rotor.y);
-        ctx.lineTo(cx, cy);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.translate(rotor.x, rotor.y);
-
-        // Gimbal mounting ring
-        ctx.fillStyle = 'rgba(5, 14, 28, 0.85)';
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 17, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Pulsing orange alignment arc
-        const pulseAlpha = 0.35 + Math.sin(time * 2.5 + rotor.phase) * 0.2;
-        ctx.strokeStyle = `rgba(251, 146, 60, ${pulseAlpha.toFixed(2)})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 21, -0.6, 0.6);
-        ctx.stroke();
-
-        // 3 spinning micro-anemometer cups
-        ctx.save();
-        ctx.rotate(rotor.angle);
-        for (let i = 0; i < 3; i++) {
-          ctx.rotate((Math.PI * 2) / 3);
-          ctx.strokeStyle = '#67e8f9';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(12, 0);
-          ctx.stroke();
-
-          ctx.fillStyle = i === 0 ? '#fb923c' : '#22d3ee';
-          ctx.beginPath();
-          ctx.arc(12, 0, 2.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-
-        // Hub cap
-        ctx.fillStyle = '#e8f4fc';
-        ctx.beginPath();
-        ctx.arc(0, 0, 3, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Rotor position badge label
-        ctx.fillStyle = 'rgba(136, 169, 196, 0.78)';
-        ctx.font = 'bold 9px "Cascadia Mono", Consolas, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(rotor.id, 0, 32);
-
-        ctx.restore();
+      for (const rotor of this.rotors) {
+        rotor.render(ctx, cx, cy, time);
       }
     }
 

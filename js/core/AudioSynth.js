@@ -82,6 +82,14 @@
     playLevelUp() {
       this._playTone({ freq: 523.25, endFreq: 783.99, duration: 0.24, type: 'triangle', gain: 0.08 });
     }
+
+    playLimitClick() {
+      this._playTone({ freq: 240, endFreq: 130, duration: 0.05, type: 'square', gain: 0.045 });
+    }
+
+    playSelectTick() {
+      this._playTone({ freq: 660, endFreq: 760, duration: 0.045, type: 'sine', gain: 0.04 });
+    }
   }
 
   G1600.AudioSynth = AudioSynth;
