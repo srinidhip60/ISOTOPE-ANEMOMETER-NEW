@@ -10,6 +10,7 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.keys = new Set();
+      this.pointerEnabled = true;
       this.pointer = {
         active: false,
         x: G1600.CONFIG.LOGICAL_WIDTH / 2,
@@ -34,6 +35,13 @@
       this.canvas.addEventListener('pointerdown', this._onPointerDown);
     }
 
+    setPointerEnabled(enabled) {
+      this.pointerEnabled = Boolean(enabled);
+      if (!this.pointerEnabled) {
+        this.pointer.active = false;
+      }
+    }
+
     _toCanvasCoords(clientX, clientY) {
       const rect = this.canvas.getBoundingClientRect();
       const scaleX = G1600.CONFIG.LOGICAL_WIDTH / rect.width;
@@ -46,6 +54,9 @@
 
     _handleKeyDown(event) {
       const code = event.code;
+      const tag = event.target && event.target.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
         event.preventDefault();
       }
@@ -65,6 +76,7 @@
     }
 
     _handlePointerMove(event) {
+      if (!this.pointerEnabled) return;
       const coords = this._toCanvasCoords(event.clientX, event.clientY);
       this.pointer.x = coords.x;
       this.pointer.y = coords.y;
@@ -72,6 +84,7 @@
     }
 
     _handlePointerDown(event) {
+      if (!this.pointerEnabled) return;
       const coords = this._toCanvasCoords(event.clientX, event.clientY);
       this.pointer.x = coords.x;
       this.pointer.y = coords.y;

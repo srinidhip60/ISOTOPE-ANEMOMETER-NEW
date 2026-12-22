@@ -31,14 +31,61 @@
       MAX_ISOTOPES: 38
     },
 
+    SECTORS: [
+      {
+        id: 'sector-01',
+        code: 'SECTOR 01',
+        name: 'Laminar Lab',
+        difficulty: 'CALM',
+        startLevel: 1,
+        driftMultiplier: 1.0,
+        description: 'Steady baseline airflow with low Po²¹⁰ concentration.'
+      },
+      {
+        id: 'sector-02',
+        code: 'SECTOR 02',
+        name: 'Shear Corridor',
+        difficulty: 'MODERATE',
+        startLevel: 2,
+        driftMultiplier: 1.15,
+        description: 'Cross-wind gusts carrying elevated C¹⁴ & Rn²²² flux.'
+      },
+      {
+        id: 'sector-03',
+        code: 'SECTOR 03',
+        name: 'Vortex Chamber',
+        difficulty: 'TURBULENT',
+        startLevel: 3,
+        driftMultiplier: 1.3,
+        description: 'Swirling eddies requiring rapid pulse calibration.'
+      },
+      {
+        id: 'sector-04',
+        code: 'SECTOR 04',
+        name: 'Critical Core',
+        difficulty: 'EXTREME',
+        startLevel: 4,
+        driftMultiplier: 1.5,
+        description: 'High-velocity streams and dense Po²¹⁰ bursts.'
+      }
+    ],
+
+    DEFAULT_SETTINGS: {
+      audioEnabled: true,
+      volume: 80,
+      streamlinesEnabled: true,
+      inputMode: 'hybrid'
+    },
+
     COLORS: {
-      BACKGROUND: '#040a10',
-      GRID: 'rgba(30, 78, 104, 0.22)',
-      GRID_MAJOR: 'rgba(45, 212, 191, 0.14)',
-      STREAMLINE: 'rgba(56, 189, 248, 0.26)',
-      PROBE_CORE: '#2dd4bf',
-      PROBE_RING: '#38bdf8',
-      PULSE_RING: '#99f6e4'
+      BACKGROUND: '#030814',
+      GRID: 'rgba(34, 211, 238, 0.11)',
+      GRID_MAJOR: 'rgba(34, 211, 238, 0.2)',
+      ACCENT_ORANGE: 'rgba(251, 146, 60, 0.28)',
+      STREAMLINE: 'rgba(34, 211, 238, 0.26)',
+      PROBE_CORE: '#22d3ee',
+      PROBE_RING: '#67e8f9',
+      PULSE_RING: '#fb923c'
     },
 
     DEFAULT_ISOTOPES: [
@@ -57,7 +104,7 @@
         id: 'C-14',
         name: 'Carbon-14',
         symbol: 'C¹⁴',
-        color: '#2dd4bf',
+        color: '#22d3ee',
         radius: 10,
         points: 25,
         stabilityDelta: 6,
@@ -68,7 +115,7 @@
         id: 'Rn-222',
         name: 'Radon-222',
         symbol: 'Rn²²²',
-        color: '#fbbf24',
+        color: '#fb923c',
         radius: 11,
         points: 45,
         stabilityDelta: 9,

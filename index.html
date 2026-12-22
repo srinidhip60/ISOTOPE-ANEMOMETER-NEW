@@ -19,8 +19,8 @@
           height="32"
         />
         <div class="brand-text">
-          <h1>G1600 ISOTOPE ANEMOMETER</h1>
-          <span class="subtitle">CHAMBER TELEMETRY &amp; FLUX CALIBRATION</span>
+          <h1>ISOTOPE ANEMOMETER</h1>
+          <span class="subtitle">MODEL G1600 // FLUX TELEMETRY</span>
         </div>
       </div>
 
@@ -30,7 +30,7 @@
           <span class="metric-value" id="hud-score">0000</span>
         </div>
         <div class="metric">
-          <span class="metric-label">LEVEL</span>
+          <span class="metric-label">SECTOR</span>
           <span class="metric-value" id="hud-level">01</span>
         </div>
         <div class="metric">
@@ -66,29 +66,180 @@
       <div class="canvas-frame">
         <canvas id="game-canvas" width="960" height="600" aria-label="G1600 Isotope Anemometer Simulation Canvas"></canvas>
 
-        <!-- Menu / Start Overlay -->
-        <section class="overlay active" id="overlay-menu" aria-labelledby="menu-title">
-          <div class="panel">
-            <div class="badge">MODEL G1600 // READY</div>
-            <h2 id="menu-title">Isotope Wind Chamber</h2>
-            <p class="panel-desc">
-              Pilot the G1600 anemometer probe through turbulent isotope currents.
-              Capture stable isotopes to calibrate the chamber and avoid volatile
-              <strong>Po²¹⁰</strong> bursts.
-            </p>
-            <div class="legend-grid">
-              <div class="legend-item"><span class="dot he4"></span> He⁴ (+10)</div>
-              <div class="legend-item"><span class="dot c14"></span> C¹⁴ (+25)</div>
-              <div class="legend-item"><span class="dot rn222"></span> Rn²²² (+45)</div>
-              <div class="legend-item"><span class="dot po210"></span> Po²¹⁰ (HAZARD)</div>
+        <!-- Futuristic Main Menu Overlay -->
+        <section class="overlay overlay-menu" id="overlay-menu" aria-labelledby="menu-title">
+          <div class="menu-console">
+            <div class="console-corner tl" aria-hidden="true"></div>
+            <div class="console-corner tr" aria-hidden="true"></div>
+            <div class="console-corner bl" aria-hidden="true"></div>
+            <div class="console-corner br" aria-hidden="true"></div>
+
+            <!-- Persistent Title Header -->
+            <header class="menu-header">
+              <div class="instrument-tag">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span>SYS // G1600 ATMOSPHERIC CHAMBER</span>
+              </div>
+              <h2 id="menu-title" class="game-title">ISOTOPE ANEMOMETER</h2>
+              <p class="game-tagline">
+                Precision Wind-Flux Sampling &amp; Radiological Stabilization
+              </p>
+            </header>
+
+            <!-- View 1: Main Navigation -->
+            <div class="menu-view is-active" id="menu-view-home" role="region" aria-label="Main Menu">
+              <div class="active-sector-pill">
+                <span class="pill-label">SELECTED SECTOR</span>
+                <span class="pill-value" id="selected-sector-label">01 · LAMINAR LAB</span>
+              </div>
+
+              <nav class="menu-nav" aria-label="Game Menu Options">
+                <button type="button" class="menu-btn menu-btn-primary" id="btn-start">
+                  <span class="btn-meta">01</span>
+                  <span class="btn-label">Play Game</span>
+                  <span class="btn-arrow" aria-hidden="true">→</span>
+                </button>
+                <button type="button" class="menu-btn" id="btn-open-levels">
+                  <span class="btn-meta">02</span>
+                  <span class="btn-label">Level Selection</span>
+                  <span class="btn-arrow" aria-hidden="true">›</span>
+                </button>
+                <button type="button" class="menu-btn" id="btn-open-instructions">
+                  <span class="btn-meta">03</span>
+                  <span class="btn-label">Instructions</span>
+                  <span class="btn-arrow" aria-hidden="true">›</span>
+                </button>
+                <button type="button" class="menu-btn" id="btn-open-settings">
+                  <span class="btn-meta">04</span>
+                  <span class="btn-label">Settings</span>
+                  <span class="btn-arrow" aria-hidden="true">›</span>
+                </button>
+              </nav>
             </div>
-            <div class="controls-hint">
-              <span><strong>Move:</strong> Mouse / Touch or WASD / Arrows</span>
-              <span><strong>Pulse:</strong> Space / Click (Neutralizes Po²¹⁰)</span>
+
+            <!-- View 2: Level Selection -->
+            <div class="menu-view" id="menu-view-levels" role="region" aria-label="Level Selection" hidden>
+              <div class="subview-header">
+                <h3>Level Selection</h3>
+                <span class="subview-hint">Choose chamber airflow profile</span>
+              </div>
+
+              <div class="level-grid" id="level-grid" role="radiogroup" aria-label="Chamber Sectors">
+                <!-- Populated dynamically by MenuController -->
+              </div>
+
+              <div class="subview-actions">
+                <button type="button" class="secondary-btn" data-menu-back>← Back</button>
+                <button type="button" class="primary-btn" id="btn-launch-selected">Launch Sector</button>
+              </div>
             </div>
-            <button type="button" class="primary-btn" id="btn-start">
-              INITIALIZE PROBE
-            </button>
+
+            <!-- View 3: Instructions -->
+            <div class="menu-view" id="menu-view-instructions" role="region" aria-label="Instructions" hidden>
+              <div class="subview-header">
+                <h3>Field Manual</h3>
+                <span class="subview-hint">Operation &amp; isotope signatures</span>
+              </div>
+
+              <div class="instructions-grid">
+                <div class="info-card">
+                  <h4>Probe Controls</h4>
+                  <ul class="key-list">
+                    <li><kbd>Mouse / Touch</kbd> <span>Steer G1600 Probe</span></li>
+                    <li><kbd>WASD / Arrows</kbd> <span>Manual Thrusters</span></li>
+                    <li><kbd>Space / Click</kbd> <span>Calibration Pulse</span></li>
+                    <li><kbd>P / Esc</kbd> <span>Pause Simulation</span></li>
+                    <li><kbd>M</kbd> <span>Toggle Audio</span></li>
+                  </ul>
+                </div>
+
+                <div class="info-card">
+                  <h4>Isotope Spectrum</h4>
+                  <div class="spectrum-list">
+                    <div class="spectrum-row">
+                      <span class="dot he4"></span>
+                      <strong>He⁴</strong>
+                      <span class="spec-val cyan">+10 pts · +4% stab</span>
+                    </div>
+                    <div class="spectrum-row">
+                      <span class="dot c14"></span>
+                      <strong>C¹⁴</strong>
+                      <span class="spec-val cyan">+25 pts · +6% stab</span>
+                    </div>
+                    <div class="spectrum-row">
+                      <span class="dot rn222"></span>
+                      <strong>Rn²²²</strong>
+                      <span class="spec-val orange">+45 pts · +9% stab</span>
+                    </div>
+                    <div class="spectrum-row">
+                      <span class="dot po210"></span>
+                      <strong>Po²¹⁰</strong>
+                      <span class="spec-val danger">Hazard · Purge w/ Pulse</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="manual-note">
+                Keep chamber stability above <strong>0%</strong> by sampling drifting isotopes.
+                Trigger a <strong>Calibration Pulse</strong> near <strong>Po²¹⁰</strong> to neutralize hazards (+15 pts).
+              </p>
+
+              <div class="subview-actions">
+                <button type="button" class="secondary-btn" data-menu-back>← Back</button>
+                <button type="button" class="primary-btn" id="btn-start-from-manual">Play Game</button>
+              </div>
+            </div>
+
+            <!-- View 4: Settings -->
+            <div class="menu-view" id="menu-view-settings" role="region" aria-label="Settings" hidden>
+              <div class="subview-header">
+                <h3>Instrument Settings</h3>
+                <span class="subview-hint">Audio, telemetry &amp; input calibration</span>
+              </div>
+
+              <div class="settings-list">
+                <label class="setting-row" for="setting-audio">
+                  <div class="setting-copy">
+                    <span class="setting-name">Audio Synthesis</span>
+                    <span class="setting-desc">Procedural Geiger clicks &amp; pulse chimes</span>
+                  </div>
+                  <input type="checkbox" class="toggle-switch" id="setting-audio" checked />
+                </label>
+
+                <label class="setting-row" for="setting-volume">
+                  <div class="setting-copy">
+                    <span class="setting-name">Output Gain</span>
+                    <span class="setting-desc" id="setting-volume-value">80%</span>
+                  </div>
+                  <input type="range" class="range-slider" id="setting-volume" min="0" max="100" step="5" value="80" />
+                </label>
+
+                <label class="setting-row" for="setting-streamlines">
+                  <div class="setting-copy">
+                    <span class="setting-name">Airflow Streamlines</span>
+                    <span class="setting-desc">Render live wind-vector tracers on canvas</span>
+                  </div>
+                  <input type="checkbox" class="toggle-switch" id="setting-streamlines" checked />
+                </label>
+
+                <label class="setting-row" for="setting-input-mode">
+                  <div class="setting-copy">
+                    <span class="setting-name">Steering Input</span>
+                    <span class="setting-desc">Pointer + Keyboard or Keyboard only</span>
+                  </div>
+                  <select class="select-input" id="setting-input-mode">
+                    <option value="hybrid">Hybrid (Pointer + Keys)</option>
+                    <option value="keyboard">Keyboard Only</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="subview-actions">
+                <button type="button" class="secondary-btn" id="btn-reset-settings">Reset Defaults</button>
+                <button type="button" class="primary-btn" data-menu-back>Save &amp; Back</button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -99,8 +250,9 @@
             <h2 id="pause-title">Calibration Paused</h2>
             <p class="panel-desc">Airflow simulation suspended. Probe telemetry locked.</p>
             <div class="panel-actions">
-              <button type="button" class="primary-btn" id="btn-resume">RESUME</button>
-              <button type="button" class="secondary-btn" id="btn-restart-pause">RESTART</button>
+              <button type="button" class="primary-btn" id="btn-resume">Resume</button>
+              <button type="button" class="secondary-btn" id="btn-restart-pause">Restart</button>
+              <button type="button" class="secondary-btn" id="btn-menu-pause">Main Menu</button>
             </div>
           </div>
         </section>
@@ -124,16 +276,17 @@
                 <span class="stat-num" id="final-rpm">0</span>
               </div>
             </div>
-            <button type="button" class="primary-btn" id="btn-restart">
-              RECALIBRATE G1600
-            </button>
+            <div class="panel-actions">
+              <button type="button" class="primary-btn" id="btn-restart">Recalibrate</button>
+              <button type="button" class="secondary-btn" id="btn-menu-gameover">Main Menu</button>
+            </div>
           </div>
         </section>
       </div>
     </main>
 
     <footer class="bottom-bar">
-      <span id="status-line">STATUS: STANDBY // MOVE PROBE TO SAMPLE ISOTOPES</span>
+      <span id="status-line">STATUS: STANDBY // SELECT SECTOR OR INITIALIZE PROBE</span>
       <span class="pulse-indicator">PULSE: <strong id="hud-pulse">READY</strong></span>
     </footer>
   </div>
@@ -148,6 +301,7 @@
   <script defer src="js/systems/ParticleEffects.js"></script>
   <script defer src="js/entities/IsotopeParticle.js"></script>
   <script defer src="js/entities/Anemometer.js"></script>
+  <script defer src="js/ui/MenuController.js"></script>
   <script defer src="js/core/Game.js"></script>
   <script defer src="game.js"></script>
 </body>

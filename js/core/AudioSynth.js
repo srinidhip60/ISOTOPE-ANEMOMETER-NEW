@@ -11,6 +11,7 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.masterVolume = 0.8;
     }
 
     unlock() {
@@ -27,8 +28,13 @@
     }
 
     setMuted(muted) {
-      this.muted = muted;
+      this.muted = Boolean(muted);
       return this.muted;
+    }
+
+    setVolume(volumePercent) {
+      const clamped = Math.max(0, Math.min(100, Number(volumePercent) || 0));
+      this.masterVolume = clamped / 100;
     }
 
     toggleMute() {
@@ -37,11 +43,12 @@
     }
 
     _playTone({ freq, endFreq = freq, duration = 0.1, type = 'sine', gain = 0.08 }) {
-      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      if (this.muted || this.masterVolume <= 0 || !this.ctx || this.ctx.state !== 'running') return;
 
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const amp = this.ctx.createGain();
+      const scaledGain = Math.max(0.0002, gain * this.masterVolume);
 
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
@@ -49,7 +56,7 @@
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
       }
 
-      amp.gain.setValueAtTime(gain, now);
+      amp.gain.setValueAtTime(scaledGain, now);
       amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(amp);
