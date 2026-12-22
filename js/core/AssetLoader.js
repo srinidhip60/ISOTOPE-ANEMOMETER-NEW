@@ -43,12 +43,19 @@
       }
     }
 
-    async preloadAll() {
+    async preloadAll(onProgress = null) {
       const { DEFAULT_ISOTOPES } = G1600.CONFIG;
-      await Promise.all([
-        this.loadImage('emblem', 'assets/images/g1600-emblem.svg'),
-        this.loadJson('isotopes', 'assets/data/isotopes.json', { isotopes: DEFAULT_ISOTOPES })
-      ]);
+      const report = (pct, label) => {
+        if (typeof onProgress === 'function') onProgress(pct, label);
+      };
+
+      report(15, 'Loading chamber emblem...');
+      await this.loadImage('emblem', 'assets/images/g1600-emblem.svg');
+
+      report(50, 'Loading isotope decay catalog...');
+      await this.loadJson('isotopes', 'assets/data/isotopes.json', { isotopes: DEFAULT_ISOTOPES });
+
+      report(82, 'Calibrating cyclotron telemetry...');
       return this;
     }
 

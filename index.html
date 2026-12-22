@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="G1600 Isotope Anemometer — Interactive HTML5 Canvas cyclotron wind-calibration and isotope telemetry game." />
+  <meta name="theme-color" content="#030814" />
   <title>G1600 Isotope Anemometer</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/g1600-emblem.svg" />
   <link rel="stylesheet" href="style.css" />
@@ -92,6 +94,28 @@
       <div class="canvas-frame">
         <canvas id="game-canvas" width="960" height="600" aria-label="G1600 Isotope Anemometer Simulation Canvas"></canvas>
 
+        <!-- Professional Loading Screen -->
+        <section class="overlay overlay-loading" id="overlay-loading" aria-label="Loading G1600 Simulation">
+          <div class="loading-box">
+            <div class="loading-emblem-wrap" aria-hidden="true">
+              <div class="loading-ring"></div>
+              <img src="assets/images/g1600-emblem.svg" alt="" width="44" height="44" class="loading-emblem" />
+            </div>
+            <div class="instrument-tag">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span>BOOT // G1600 CYCLOTRON OS</span>
+            </div>
+            <h2 class="loading-title">ISOTOPE ANEMOMETER</h2>
+            <div class="loading-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="loading-fill" id="loading-bar-fill"></div>
+            </div>
+            <div class="loading-meta">
+              <span id="loading-status">Initializing subsystems...</span>
+              <strong id="loading-percent">0%</strong>
+            </div>
+          </div>
+        </section>
+
         <!-- Futuristic Main Menu Overlay -->
         <section class="overlay overlay-menu" id="overlay-menu" aria-labelledby="menu-title">
           <div class="menu-console">
@@ -116,29 +140,34 @@
             <div class="menu-view is-active" id="menu-view-home" role="region" aria-label="Main Menu">
               <div class="active-sector-pill">
                 <span class="pill-label">SELECTED SECTOR</span>
-                <span class="pill-value" id="selected-sector-label">01 · LAMINAR LAB</span>
+                <span class="pill-value" id="selected-sector-label">01 · TUTORIAL ROOM</span>
               </div>
 
               <nav class="menu-nav" aria-label="Game Menu Options">
                 <button type="button" class="menu-btn menu-btn-primary" id="btn-start">
                   <span class="btn-meta">01</span>
                   <span class="btn-label">Play Game</span>
-                  <span class="btn-arrow" aria-hidden="true">→</span>
+                  <span class="btn-arrow" aria-hidden="true">▶</span>
                 </button>
                 <button type="button" class="menu-btn" id="btn-open-levels">
                   <span class="btn-meta">02</span>
                   <span class="btn-label">Level Selection</span>
-                  <span class="btn-arrow" aria-hidden="true">›</span>
+                  <span class="btn-arrow" aria-hidden="true">◈</span>
                 </button>
                 <button type="button" class="menu-btn" id="btn-open-instructions">
                   <span class="btn-meta">03</span>
                   <span class="btn-label">Instructions</span>
-                  <span class="btn-arrow" aria-hidden="true">›</span>
+                  <span class="btn-arrow" aria-hidden="true">▤</span>
                 </button>
                 <button type="button" class="menu-btn" id="btn-open-settings">
                   <span class="btn-meta">04</span>
                   <span class="btn-label">Settings</span>
-                  <span class="btn-arrow" aria-hidden="true">›</span>
+                  <span class="btn-arrow" aria-hidden="true">⚙</span>
+                </button>
+                <button type="button" class="menu-btn" id="btn-open-credits">
+                  <span class="btn-meta">05</span>
+                  <span class="btn-label">Credits</span>
+                  <span class="btn-arrow" aria-hidden="true">✦</span>
                 </button>
               </nav>
             </div>
@@ -271,6 +300,42 @@
               <div class="subview-actions">
                 <button type="button" class="secondary-btn" id="btn-reset-settings">Reset Defaults</button>
                 <button type="button" class="primary-btn" data-menu-back>Save &amp; Back</button>
+              </div>
+            </div>
+
+            <!-- View 5: Credits -->
+            <div class="menu-view" id="menu-view-credits" role="region" aria-label="Credits" hidden>
+              <div class="subview-header">
+                <h3>Credits &amp; Architecture</h3>
+                <span class="subview-hint">G1600 Cyclotron Simulation</span>
+              </div>
+
+              <div class="credits-grid">
+                <div class="credit-card">
+                  <span class="credit-role">GAME DESIGN &amp; ENGINEERING</span>
+                  <strong class="credit-name">ISOTOPE-ANEMOMETER-NEW Team</strong>
+                  <p class="credit-detail">5-Sector Cyclotron Puzzle, Rotor Kinematics &amp; Thermal Physics</p>
+                </div>
+                <div class="credit-card">
+                  <span class="credit-role">GRAPHICS &amp; RENDERING</span>
+                  <strong class="credit-name">HTML5 Canvas 2D Engine</strong>
+                  <p class="credit-detail">Layered Offscreen Caching, Half-Life Trails &amp; HiDPI Scaling</p>
+                </div>
+                <div class="credit-card">
+                  <span class="credit-role">AUDIO SYNTHESIS</span>
+                  <strong class="credit-name">Web Audio API Synthesizer</strong>
+                  <p class="credit-detail">Zero-Asset Procedural Geiger Ticks, Chimes &amp; Omega Fanfare</p>
+                </div>
+                <div class="credit-card">
+                  <span class="credit-role">UI &amp; DEPLOYMENT</span>
+                  <strong class="credit-name">Vanilla JS · CSS3 · GitHub Pages</strong>
+                  <p class="credit-detail">Responsive Telemetry HUD &amp; LocalStorage Persistence</p>
+                </div>
+              </div>
+
+              <div class="subview-actions">
+                <button type="button" class="secondary-btn" data-menu-back>← Back</button>
+                <button type="button" class="primary-btn" id="btn-start-from-credits">Play Game</button>
               </div>
             </div>
           </div>

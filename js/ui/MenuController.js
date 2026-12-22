@@ -30,7 +30,8 @@
         home: document.getElementById('menu-view-home'),
         levels: document.getElementById('menu-view-levels'),
         instructions: document.getElementById('menu-view-instructions'),
-        settings: document.getElementById('menu-view-settings')
+        settings: document.getElementById('menu-view-settings'),
+        credits: document.getElementById('menu-view-credits')
       };
 
       this.levelGrid = document.getElementById('level-grid');
@@ -82,11 +83,19 @@
         this.showView('settings');
       });
 
+      document.getElementById('btn-open-credits').addEventListener('click', () => {
+        this.showView('credits');
+      });
+
       document.getElementById('btn-launch-selected').addEventListener('click', () => {
         this.onStartGame(this.getSelectedSector());
       });
 
       document.getElementById('btn-start-from-manual').addEventListener('click', () => {
+        this.onStartGame(this.getSelectedSector());
+      });
+
+      document.getElementById('btn-start-from-credits').addEventListener('click', () => {
         this.onStartGame(this.getSelectedSector());
       });
 

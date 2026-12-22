@@ -379,6 +379,100 @@ body {
   display: none;
 }
 
+/* Professional Loading Screen */
+.overlay-loading {
+  z-index: 30;
+  background: radial-gradient(circle at 50% 45%, #0a1930 0%, #030814 82%);
+  transition: opacity 320ms var(--ease-out-expo);
+}
+
+.overlay-loading.is-fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.overlay-loading[hidden] {
+  display: none;
+}
+
+.loading-box {
+  width: min(360px, 100%);
+  text-align: center;
+  padding: 26px 24px;
+  background: rgba(6, 15, 30, 0.88);
+  border: 1px solid rgba(34, 211, 238, 0.32);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(1, 5, 14, 0.8);
+}
+
+.loading-emblem-wrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(34, 211, 238, 0.16);
+  border-top-color: var(--cyan-400);
+  border-right-color: var(--orange-400);
+  animation: loadingSpin 1.15s linear infinite;
+}
+
+@keyframes loadingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-emblem {
+  display: block;
+  filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.45));
+}
+
+.loading-title {
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+}
+
+.loading-track {
+  height: 8px;
+  background: var(--navy-950);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.loading-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cyan-400), var(--orange-400));
+  transition: width 180ms var(--ease-out-expo);
+}
+
+.loading-meta {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.loading-meta strong {
+  color: var(--cyan-300);
+}
+
 /* Futuristic Main Menu Console */
 .overlay-menu {
   background:
@@ -544,7 +638,7 @@ body {
 .menu-nav {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .menu-btn {
@@ -553,7 +647,7 @@ body {
   grid-template-columns: 34px 1fr 22px;
   align-items: center;
   width: 100%;
-  padding: 13px 16px;
+  padding: 11px 16px;
   overflow: hidden;
   text-align: left;
   color: var(--text-primary);
@@ -1035,6 +1129,41 @@ body {
   cursor: pointer;
 }
 
+/* Credits View */
+.credits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+
+.credit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 12px;
+  background: rgba(4, 11, 22, 0.76);
+  border: 1px solid rgba(34, 211, 238, 0.2);
+  border-radius: 10px;
+}
+
+.credit-role {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.09em;
+  color: var(--orange-400);
+}
+
+.credit-name {
+  font-size: 0.86rem;
+  color: var(--cyan-300);
+}
+
+.credit-detail {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
 /* Pause, Transition, Victory & Game Over Panels */
 .panel {
   width: min(460px, 100%);
@@ -1439,6 +1568,7 @@ body {
 
   .level-grid,
   .instructions-grid,
+  .credits-grid,
   .stats-summary {
     grid-template-columns: 1fr;
   }
