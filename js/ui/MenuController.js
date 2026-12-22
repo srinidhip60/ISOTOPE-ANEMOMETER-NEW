@@ -9,9 +9,10 @@
    * field manual view, and persistent instrument settings.
    */
   class MenuController {
-    constructor({ onStartGame, onSettingsChanged }) {
+    constructor({ onStartGame, onSettingsChanged, progression = null }) {
       this.onStartGame = onStartGame;
       this.onSettingsChanged = onSettingsChanged;
+      this.progression = progression || new G1600.ProgressionManager();
 
       this.sectors = G1600.CONFIG.SECTORS;
       this.selectedSectorId = this.sectors[0].id;
@@ -33,6 +34,9 @@
       };
 
       this.levelGrid = document.getElementById('level-grid');
+      this.levelProgressSummary = document.getElementById('level-progress-summary');
+      this.btnUnlockAll = document.getElementById('btn-unlock-all');
+      this.btnResetProgress = document.getElementById('btn-reset-progress');
       this.selectedSectorLabel = document.getElementById('selected-sector-label');
 
       this.settingAudio = document.getElementById('setting-audio');
@@ -111,6 +115,17 @@
         this._commitSettings();
       });
 
+      this.btnUnlockAll.addEventListener('click', () => {
+        this.progression.toggleSandboxUnlock();
+        this.refreshProgression();
+      });
+
+      this.btnResetProgress.addEventListener('click', () => {
+        this.progression.resetProgress();
+        this.selectedSectorId = this.sectors[0].id;
+        this.refreshProgression();
+      });
+
       document.getElementById('btn-reset-settings').addEventListener('click', () => {
         this.settings = { ...G1600.CONFIG.DEFAULT_SETTINGS };
         this._syncSettingsUi();
@@ -137,17 +152,51 @@
       this._saveSettings();
     }
 
+    refreshProgression() {
+      if (!this.progression.isUnlocked(this.selectedSectorId)) {
+        this.selectedSectorId = this.sectors[0].id;
+      }
+      this._renderSectorCards();
+      this._syncSelectedSectorLabel();
+    }
+
     _renderSectorCards() {
       this.levelGrid.innerHTML = '';
+      if (this.levelProgressSummary) {
+        const done = this.progression.getCompletedCount();
+        this.levelProgressSummary.textContent = `${done}/${this.sectors.length} COMPLETED`;
+      }
+      if (this.btnUnlockAll) {
+        this.btnUnlockAll.textContent = this.progression.isSandboxUnlocked()
+          ? 'Sandbox: All Unlocked'
+          : 'Unlock All Levels';
+      }
+
       for (const sector of this.sectors) {
+        const unlocked = this.progression.isUnlocked(sector.id);
+        const record = this.progression.getRecord(sector.id);
         const card = document.createElement('button');
         card.type = 'button';
         card.className = sector.isFinalLevel ? 'level-card is-omega' : 'level-card';
+        if (!unlocked) card.classList.add('is-locked');
+        card.disabled = !unlocked;
         card.dataset.sectorId = sector.id;
         card.setAttribute('role', 'radio');
-        const isSelected = sector.id === this.selectedSectorId;
+        const isSelected = unlocked && sector.id === this.selectedSectorId;
         card.setAttribute('aria-checked', String(isSelected));
         if (isSelected) card.classList.add('is-selected');
+
+        const statusClass = record
+          ? 'is-complete'
+          : unlocked
+            ? 'is-unlocked'
+            : 'is-locked';
+        const statusText = record
+          ? '✓ COMPLETED'
+          : unlocked
+            ? '● UNLOCKED'
+            : '🔒 LOCKED';
+        const bestText = record ? `BEST ${record.bestScore}` : '';
 
         card.innerHTML = `
           <div class="level-card-top">
@@ -156,9 +205,14 @@
           </div>
           <div class="level-name">${sector.name}</div>
           <div class="level-desc">${sector.description}</div>
+          <div class="level-card-footer">
+            <span class="level-status ${statusClass}">${statusText}</span>
+            <span class="level-best">${bestText}</span>
+          </div>
         `;
 
         card.addEventListener('click', () => {
+          if (!unlocked) return;
           this.selectSector(sector.id);
         });
 
@@ -167,6 +221,7 @@
     }
 
     selectSector(sectorId) {
+      if (!this.progression.isUnlocked(sectorId)) return;
       this.selectedSectorId = sectorId;
       this.levelGrid.querySelectorAll('.level-card').forEach((card) => {
         const active = card.dataset.sectorId === sectorId;

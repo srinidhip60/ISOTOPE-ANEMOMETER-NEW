@@ -5,6 +5,7 @@
 
   const STATE = Object.freeze({
     MENU: 'MENU',
+    TRANSITION: 'TRANSITION',
     PLAYING: 'PLAYING',
     PAUSED: 'PAUSED',
     FINAL_SEQUENCE: 'FINAL_SEQUENCE',
@@ -49,6 +50,8 @@
       this.state = STATE.MENU;
 
       this.activeSector = G1600.CONFIG.SECTORS[0];
+      this.pendingTransitionSector = G1600.CONFIG.SECTORS[0];
+      this.progression = new G1600.ProgressionManager();
       this.streamlinesEnabled = true;
       this.ambientClock = 0;
 
@@ -69,6 +72,7 @@
 
       this._bindDom();
       this.menu = new G1600.MenuController({
+        progression: this.progression,
         onStartGame: (sector) => this.startNewGame(sector),
         onSettingsChanged: (settings) => this.applySettings(settings)
       });
@@ -112,11 +116,23 @@
         btnRestartHud: document.getElementById('btn-restart-hud'),
         btnCycleRotor: document.getElementById('btn-cycle-rotor'),
         overlayMenu: document.getElementById('overlay-menu'),
+        overlayTransition: document.getElementById('overlay-transition'),
         overlayPause: document.getElementById('overlay-pause'),
         overlayVictory: document.getElementById('overlay-victory'),
         overlayGameover: document.getElementById('overlay-gameover'),
+        transitionBadge: document.getElementById('transition-badge'),
+        transitionTitle: document.getElementById('transition-title'),
+        transitionDesc: document.getElementById('transition-desc'),
+        transitionRotors: document.getElementById('transition-rotors'),
+        transitionTimer: document.getElementById('transition-timer'),
+        transitionTolerance: document.getElementById('transition-tolerance'),
         victoryBadge: document.getElementById('victory-badge'),
         victoryTitle: document.getElementById('victory-title'),
+        victoryBestTag: document.getElementById('victory-best-tag'),
+        bdBase: document.getElementById('bd-base'),
+        bdClear: document.getElementById('bd-clear'),
+        bdStability: document.getElementById('bd-stability'),
+        bdPrecision: document.getElementById('bd-precision'),
         victoryScore: document.getElementById('victory-score'),
         victoryTime: document.getElementById('victory-time'),
         victoryDelta: document.getElementById('victory-delta'),
@@ -146,6 +162,12 @@
       document.getElementById('btn-menu-pause').addEventListener('click', () => this.returnToMenu());
       document.getElementById('btn-menu-victory').addEventListener('click', () => this.returnToMenu());
       document.getElementById('btn-menu-gameover').addEventListener('click', () => this.returnToMenu());
+      document.getElementById('btn-engage-sector').addEventListener('click', () => {
+        this.startNewGame(this.pendingTransitionSector);
+      });
+      document.getElementById('btn-menu-transition').addEventListener('click', () => {
+        this.returnToMenu();
+      });
 
       this.dom.btnPause.addEventListener('click', () => {
         this.pauseGame();
@@ -273,7 +295,31 @@
       const curIdx = sectors.findIndex((s) => s.id === this.activeSector.id);
       const nextSector = curIdx >= 0 && curIdx < sectors.length - 1 ? sectors[curIdx + 1] : sectors[0];
       this.menu.selectSector(nextSector.id);
-      this.startNewGame(nextSector);
+      this.openLevelTransition(nextSector);
+    }
+
+    openLevelTransition(sector) {
+      this.pendingTransitionSector = sector;
+      this.activeSector = sector;
+      this.state = STATE.TRANSITION;
+      this.lab.clearInteractionState();
+      this.tutorial.hide();
+      this.windField.reset(sector);
+      this.temperature.reset(sector);
+      this.lab.resetRotors(sector);
+
+      const rotorCount = sector.extraRotors ? 6 : 4;
+      const tol = (sector.targetToleranceMs ?? G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS).toFixed(2);
+      this.dom.transitionBadge.textContent = `${sector.code} // ${sector.difficulty}`;
+      this.dom.transitionTitle.textContent = sector.name;
+      this.dom.transitionDesc.textContent = sector.description;
+      this.dom.transitionRotors.textContent = `${rotorCount} ROTORS`;
+      this.dom.transitionTimer.textContent = sector.timeLimitSec ? `${sector.timeLimitSec}s` : 'UNTIMED';
+      this.dom.transitionTolerance.textContent = `±${tol}`;
+
+      this._setStatus(`${sector.code} STANDBY // REVIEW BRIEFING TO ENGAGE`);
+      this._syncOverlays();
+      this._updateHud(0, this.lab.puzzle.snapshot);
     }
 
     returnToMenu() {
@@ -332,6 +378,7 @@
 
     _syncOverlays() {
       this.dom.overlayMenu.hidden = this.state !== STATE.MENU;
+      this.dom.overlayTransition.hidden = this.state !== STATE.TRANSITION;
       this.dom.overlayPause.hidden = this.state !== STATE.PAUSED;
       this.dom.overlayVictory.hidden = this.state !== STATE.VICTORY;
       this.dom.overlayGameover.hidden = this.state !== STATE.GAMEOVER;
@@ -339,7 +386,9 @@
       this.dom.btnPause.disabled = this.state !== STATE.PLAYING;
       this.dom.btnResumeHud.disabled = this.state !== STATE.PAUSED;
       this.dom.btnRestartHud.disabled =
-        this.state === STATE.MENU || this.state === STATE.FINAL_SEQUENCE;
+        this.state === STATE.MENU ||
+        this.state === STATE.TRANSITION ||
+        this.state === STATE.FINAL_SEQUENCE;
       this.dom.btnCycleRotor.disabled = this.state !== STATE.PLAYING;
 
       if (this.state === STATE.GAMEOVER) {
@@ -424,7 +473,8 @@
         this.input.pointer.active = false;
       }
 
-      // Gentle autonomous orbital preview while on the main menu
+      // Gentle autonomous orbital preview while on the menu or transition briefing
+      if (this.state === STATE.MENU || this.state === STATE.TRANSITION) {
       if (this.state === STATE.MENU) {
         const cx = G1600.CONFIG.LOGICAL_WIDTH / 2;
         const cy = G1600.CONFIG.LOGICAL_HEIGHT / 2;
@@ -617,9 +667,28 @@
     }
 
     _handlePuzzleVictory(puzzleSnapshot) {
+      const baseScore = this.score;
+      const clearBonus = this.activeSector.victoryBonus ?? G1600.CONFIG.PUZZLE.VICTORY_SCORE_BONUS;
       const stabilityBonus = Math.round(this.stability * 2);
-      const baseBonus = this.activeSector.victoryBonus ?? G1600.CONFIG.PUZZLE.VICTORY_SCORE_BONUS;
-      this.score += baseBonus + stabilityBonus;
+      const timeBonus =
+        puzzleSnapshot.timeRemaining !== null && puzzleSnapshot.timeRemaining !== undefined
+          ? Math.round(puzzleSnapshot.timeRemaining * 10)
+          : 0;
+      const interTol =
+        this.activeSector.interTowerToleranceMs ?? G1600.CONFIG.PUZZLE.INTER_TOWER_TOLERANCE_MS;
+      const syncBonus = Math.round(
+        (1 - Math.min(1, puzzleSnapshot.towerDelta / Math.max(0.1, interTol))) * 150
+      );
+      const precisionBonus = timeBonus + syncBonus;
+
+      this.score = baseScore + clearBonus + stabilityBonus + precisionBonus;
+      const prog = this.progression.recordCompletion(this.activeSector.id, {
+        score: this.score,
+        elapsedSec: puzzleSnapshot.elapsedSec,
+        towerDelta: puzzleSnapshot.towerDelta
+      });
+      this.menu.refreshProgression();
+
       this.state = STATE.VICTORY;
       this.lab.clearInteractionState();
       this.tutorial.hide();
@@ -644,6 +713,13 @@
         : isFinal
           ? 'Cyclotron Mastered'
           : 'Sector Calibrated';
+
+      this.dom.bdBase.textContent = `+${baseScore}`;
+      this.dom.bdClear.textContent = `+${clearBonus}`;
+      this.dom.bdStability.textContent = `+${stabilityBonus}`;
+      this.dom.bdPrecision.textContent = `+${precisionBonus}`;
+      this.dom.victoryBestTag.hidden = !prog.isNewBest;
+
       this.dom.victoryScore.textContent = String(this.score);
       this.dom.victoryTime.textContent = `${puzzleSnapshot.elapsedSec.toFixed(1)}s`;
       this.dom.victoryDelta.textContent = `${puzzleSnapshot.towerDelta.toFixed(1)} m/s`;
@@ -655,11 +731,11 @@
             ? `${this.activeSector.code} (${this.activeSector.name}) synchronized within ±${(this.activeSector.targetToleranceMs ?? G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS).toFixed(2)} m/s.`
             : 'All cyclotron sectors synchronized! Core equilibrium achieved.';
       this.dom.btnNextSector.textContent = isTut
-        ? 'Start Sector 02'
+        ? 'Continue to Sector 02'
         : isFinal
-          ? 'Play Again (Sector 01)'
+          ? 'Replay Campaign (Sector 01)'
           : hasNext
-            ? 'Next Sector'
+            ? `Next: ${sectors[curIdx + 1].code}`
             : 'Replay Sector 01';
 
       this._syncOverlays();
@@ -837,6 +913,8 @@
       if (this.dom.objective) {
         if (this.state === STATE.MENU) {
           this.dom.objective.textContent = `Initialize ${activeSector.code} (${activeSector.name}) to begin`;
+        } else if (this.state === STATE.TRANSITION) {
+          this.dom.objective.textContent = `Briefing: ${activeSector.code} — Click Engage Sector`;
         } else if (this.state === STATE.PAUSED) {
           this.dom.objective.textContent = 'Simulation paused — Resume or Restart';
         } else if (this.state === STATE.FINAL_SEQUENCE) {
