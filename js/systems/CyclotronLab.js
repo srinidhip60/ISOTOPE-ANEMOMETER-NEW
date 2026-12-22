@@ -45,6 +45,56 @@
       this.rotors[0].isSelected = true;
       this.dragState = { rotor: null, prevPointerAngle: 0 };
 
+      // 4 animated wind-speed gauges mounted inside the Left (TOWER-A) & Right (TOWER-B) bays
+      const leftBayX = 29;
+      const rightBayX = this.width - 133;
+      this.gauges = [
+        new G1600.TowerGauge({
+          id: 'G-A1',
+          label: 'A1',
+          towerId: 'TOWER-A',
+          x: leftBayX,
+          y: 235,
+          width: 104,
+          height: 84,
+          rotor: this.rotors[0],
+          targetRatio: 0.78
+        }),
+        new G1600.TowerGauge({
+          id: 'G-A2',
+          label: 'A2',
+          towerId: 'TOWER-A',
+          x: leftBayX,
+          y: 436,
+          width: 104,
+          height: 84,
+          rotor: this.rotors[2],
+          targetRatio: 0.88
+        }),
+        new G1600.TowerGauge({
+          id: 'G-B1',
+          label: 'B1',
+          towerId: 'TOWER-B',
+          x: rightBayX,
+          y: 235,
+          width: 104,
+          height: 84,
+          rotor: this.rotors[1],
+          targetRatio: 0.84
+        }),
+        new G1600.TowerGauge({
+          id: 'G-B2',
+          label: 'B2',
+          towerId: 'TOWER-B',
+          x: rightBayX,
+          y: 436,
+          width: 104,
+          height: 84,
+          rotor: this.rotors[3],
+          targetRatio: 0.72
+        })
+      ];
+
       this.staticLayer = this._buildStaticLayer();
     }
 
@@ -414,6 +464,9 @@
         rotor.isSelected = idx === 0;
       });
       this.selectedRotorIndex = 0;
+      for (const gauge of this.gauges) {
+        gauge.reset();
+      }
     }
 
     clearInteractionState() {
@@ -439,7 +492,16 @@
       return this.rotors.reduce((count, r) => count + (r.alignment >= 0.82 ? 1 : 0), 0);
     }
 
-    update(dt, windField, input = null, isInteractive = false, audio = null, canvas = null) {
+    getBalancedGaugeCount() {
+      return this.gauges.reduce((count, g) => count + (g.isBalanced ? 1 : 0), 0);
+    }
+
+    isTowerBalanced(towerId) {
+      const towerGauges = this.gauges.filter((g) => g.towerId === towerId);
+      return towerGauges.length > 0 && towerGauges.every((g) => g.isBalanced);
+    }
+
+    update(dt, windField, input = null, isInteractive = false, audio = null, canvas = null, level = 1) {
       this.time += dt;
 
       const feedback = {
@@ -469,6 +531,10 @@
 
       for (const rotor of this.rotors) {
         rotor.update(dt, windField);
+      }
+
+      for (const gauge of this.gauges) {
+        gauge.update(dt, windField, level);
       }
 
       return feedback;
@@ -567,10 +633,74 @@
       // Blit cached architectural lab layers
       ctx.drawImage(this.staticLayer, 0, 0);
 
-      // Animated layers: cyclotron rings, equipment telemetry, rotor positions
+      // Animated layers: cyclotron rings, equipment telemetry, tower gauges, rotor positions
       this._renderAnimatedCyclotronRings(ctx);
       this._renderAnimatedEquipment(ctx);
+      this._renderTowerGaugesAndBalance(ctx);
       this._renderRotorPositions(ctx);
+    }
+
+    _renderTowerGaugesAndBalance(ctx) {
+      for (const gauge of this.gauges) {
+        gauge.render(ctx, this.time);
+      }
+
+      this._renderTowerStatusBanner(ctx, 'TOWER-A', 29, 526, 104, 36);
+      this._renderTowerStatusBanner(ctx, 'TOWER-B', this.width - 133, 526, 104, 36);
+    }
+
+    _renderTowerStatusBanner(ctx, towerId, x, y, w, h) {
+      const towerGauges = this.gauges.filter((g) => g.towerId === towerId);
+      const balancedCount = towerGauges.filter((g) => g.isBalanced).length;
+      const allBalanced = balancedCount === towerGauges.length;
+      const pulse = 0.55 + Math.sin(this.time * 6) * 0.35;
+
+      const colX = towerId === 'TOWER-A' ? 22 : this.width - 140;
+      const colW = 118;
+
+      ctx.save();
+
+      // Tower-wide vertical balance edge glow strips
+      ctx.fillStyle = allBalanced
+        ? 'rgba(34, 211, 238, 0.55)'
+        : `rgba(251, 146, 60, ${(0.35 + pulse * 0.4).toFixed(2)})`;
+      ctx.fillRect(colX, 52, 3, this.height - 84);
+      ctx.fillRect(colX + colW - 3, 52, 3, this.height - 84);
+
+      // Status banner housing
+      ctx.fillStyle = allBalanced
+        ? 'rgba(6, 26, 44, 0.92)'
+        : 'rgba(28, 14, 14, 0.9)';
+      ctx.strokeStyle = allBalanced
+        ? 'rgba(34, 211, 238, 0.7)'
+        : `rgba(251, 146, 60, ${(0.5 + pulse * 0.45).toFixed(2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, 6);
+      } else {
+        ctx.rect(x, y, w, h);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Tower label & ratio
+      ctx.font = 'bold 8px "Cascadia Mono", Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#88a9c4';
+      ctx.fillText(towerId, x + 7, y + 13);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = allBalanced ? '#67e8f9' : '#fb923c';
+      ctx.fillText(`${balancedCount}/${towerGauges.length} OK`, x + w - 7, y + 13);
+
+      // Primary BALANCED / UNBALANCED indicator
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 10px "Cascadia Mono", Consolas, monospace';
+      ctx.fillStyle = allBalanced ? '#22d3ee' : '#fb923c';
+      ctx.fillText(allBalanced ? '● BALANCED' : '▲ UNBALANCED', x + w / 2, y + 28);
+
+      ctx.restore();
     }
 
     _renderAnimatedCyclotronRings(ctx) {

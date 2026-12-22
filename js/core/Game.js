@@ -268,7 +268,8 @@
         this.input,
         isPlaying,
         this.audio,
-        this.canvas
+        this.canvas,
+        activeLevel
       );
 
       // Keep main probe steady while actively grabbing/dragging a rotor gimbal
@@ -332,12 +333,12 @@
 
       if (isPlaying) {
         const driftMultiplier = this.activeSector.driftMultiplier || 1;
-        const alignedRotors = this.lab.getAlignedRotorCount();
-        const rotorStabilization = 1 - alignedRotors * 0.06;
+        const balancedGauges = this.lab.getBalancedGaugeCount();
+        const towerStabilization = 1 - balancedGauges * 0.08;
         const drift =
           (G1600.CONFIG.CHAMBER.PASSIVE_DRIFT_PER_SEC + (this.level - 1) * 0.25) *
           driftMultiplier *
-          rotorStabilization;
+          towerStabilization;
         this.stability = G1600.MathUtils.clamp(this.stability - drift * dt, 0, 100);
 
         if (this.stability <= 0) {
