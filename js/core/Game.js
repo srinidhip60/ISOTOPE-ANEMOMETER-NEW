@@ -27,6 +27,10 @@
         G1600.CONFIG.LOGICAL_WIDTH,
         G1600.CONFIG.LOGICAL_HEIGHT
       );
+      this.lab = new G1600.CyclotronLab(
+        G1600.CONFIG.LOGICAL_WIDTH,
+        G1600.CONFIG.LOGICAL_HEIGHT
+      );
       this.effects = new G1600.ParticleEffects();
       this.probe = new G1600.Anemometer(
         G1600.CONFIG.LOGICAL_WIDTH / 2,
@@ -255,6 +259,7 @@
       const activeLevel = isPlaying ? this.level : this.menu.getSelectedSector().startLevel;
 
       this.windField.update(dt, activeLevel);
+      this.lab.update(dt, this.windField);
 
       // Gentle autonomous orbital preview while on the main menu
       if (this.state === STATE.MENU) {
@@ -386,95 +391,9 @@
       }
     }
 
-    _renderScientificBackground(ctx) {
-      const { LOGICAL_WIDTH, LOGICAL_HEIGHT, GRID_STEP, COLORS } = G1600.CONFIG;
-      const cx = LOGICAL_WIDTH / 2;
-      const cy = LOGICAL_HEIGHT / 2;
-
-      // Deep navy atmospheric radial gradient
-      const bgGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 560);
-      bgGrad.addColorStop(0, '#09182e');
-      bgGrad.addColorStop(0.65, '#050d1c');
-      bgGrad.addColorStop(1, COLORS.BACKGROUND);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-      // Precision laboratory coordinate grid
-      ctx.strokeStyle = COLORS.GRID;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = GRID_STEP; x < LOGICAL_WIDTH; x += GRID_STEP) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, LOGICAL_HEIGHT);
-      }
-      for (let y = GRID_STEP; y < LOGICAL_HEIGHT; y += GRID_STEP) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(LOGICAL_WIDTH, y);
-      }
-      ctx.stroke();
-
-      // Concentric anemometer calibration rings & crosshairs
-      ctx.save();
-      ctx.strokeStyle = COLORS.GRID_MAJOR;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 120, 0, Math.PI * 2);
-      ctx.arc(cx, cy, 220, 0, Math.PI * 2);
-      ctx.moveTo(cx - 265, cy);
-      ctx.lineTo(cx + 265, cy);
-      ctx.moveTo(cx, cy - 265);
-      ctx.lineTo(cx, cy + 265);
-      ctx.stroke();
-
-      // Rotating scientific compass dial + subtle orange cardinal markers
-      ctx.translate(cx, cy);
-      ctx.save();
-      ctx.rotate(this.ambientClock * 0.12);
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.24)';
-      ctx.setLineDash([12, 18]);
-      ctx.beginPath();
-      ctx.arc(0, 0, 170, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      for (let i = 0; i < 24; i++) {
-        const angle = (Math.PI * 2 * i) / 24;
-        const isCardinal = i % 6 === 0;
-        const innerR = isCardinal ? 206 : 213;
-        const outerR = 224;
-        ctx.strokeStyle = isCardinal ? 'rgba(251, 146, 60, 0.55)' : 'rgba(103, 232, 249, 0.22)';
-        ctx.lineWidth = isCardinal ? 2 : 1;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(angle) * innerR, Math.sin(angle) * innerR);
-        ctx.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Subtle sweeping radar calibration arc
-      const sweepAngle = this.ambientClock * 0.55;
-      const sweepGrad = ctx.createRadialGradient(0, 0, 20, 0, 0, 220);
-      sweepGrad.addColorStop(0, 'rgba(34, 211, 238, 0.02)');
-      sweepGrad.addColorStop(1, 'rgba(34, 211, 238, 0.14)');
-      ctx.fillStyle = sweepGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, 220, sweepAngle - 0.35, sweepAngle);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(sweepAngle) * 220, Math.sin(sweepAngle) * 220);
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
     render() {
       const ctx = this.ctx;
-      this._renderScientificBackground(ctx);
+      this.lab.renderBackground(ctx);
 
       if (this.streamlinesEnabled) {
         this.windField.render(ctx);
@@ -486,6 +405,7 @@
 
       this.probe.render(ctx);
       this.effects.render(ctx);
+      this.lab.renderLighting(ctx);
     }
   }
 
