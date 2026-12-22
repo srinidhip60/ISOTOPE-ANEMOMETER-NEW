@@ -643,6 +643,16 @@ body {
     0 10px 22px rgba(2, 8, 20, 0.55);
 }
 
+.level-card.is-omega {
+  grid-column: 1 / -1;
+  border-color: rgba(251, 146, 60, 0.42);
+  background: linear-gradient(135deg, rgba(16, 36, 68, 0.86), rgba(32, 16, 30, 0.84));
+}
+
+.level-card.is-omega .level-code {
+  color: var(--orange-400);
+}
+
 .level-card-top {
   display: flex;
   justify-content: space-between;

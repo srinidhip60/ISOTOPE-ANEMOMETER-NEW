@@ -74,7 +74,7 @@
         age: 0,
         activeAge: 0,
         warmupSec: this.config.WARMUP_SEC,
-        halfLife: this.config.HALF_LIFE_SEC,
+        halfLife: (sector && sector.obstacleHalfLifeSec) ?? this.config.HALF_LIFE_SEC,
         strength: 1.0,
         phase: 'WARNING', // WARNING | ACTIVE | DISSIPATING
         emitTimer: 0,
@@ -285,6 +285,22 @@
         }
       }
       return clearedCount;
+    }
+
+    disperseAll(trails = null) {
+      for (const obs of this.obstacles) {
+        if (trails) {
+          trails.emitDecayBurst(
+            (obs.x1 + obs.x2) / 2,
+            (obs.y1 + obs.y2) / 2,
+            '#67e8f9',
+            14,
+            0.55,
+            1.1
+          );
+        }
+      }
+      this.obstacles.length = 0;
     }
 
     hasActiveWarning() {

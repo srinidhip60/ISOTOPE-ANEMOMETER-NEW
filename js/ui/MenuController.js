@@ -142,7 +142,7 @@
       for (const sector of this.sectors) {
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'level-card';
+        card.className = sector.isFinalLevel ? 'level-card is-omega' : 'level-card';
         card.dataset.sectorId = sector.id;
         card.setAttribute('role', 'radio');
         const isSelected = sector.id === this.selectedSectorId;

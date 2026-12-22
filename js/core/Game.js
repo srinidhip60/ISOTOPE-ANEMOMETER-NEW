@@ -7,6 +7,7 @@
     MENU: 'MENU',
     PLAYING: 'PLAYING',
     PAUSED: 'PAUSED',
+    FINAL_SEQUENCE: 'FINAL_SEQUENCE',
     VICTORY: 'VICTORY',
     GAMEOVER: 'GAMEOVER'
   });
@@ -57,6 +58,12 @@
       this.baseLevel = 1;
       this.stability = G1600.CONFIG.CHAMBER.INITIAL_STABILITY;
       this.spawnTimer = 0;
+      this.finalSequence = {
+        elapsed: 0,
+        duration: 2.8,
+        waveTimer: 0,
+        puzzleSnapshot: null
+      };
       this.lastTimestamp = 0;
       this.rafId = null;
 
@@ -272,6 +279,7 @@
       this.dom.btnPause.textContent = this.state === STATE.PAUSED ? 'RESUME' : 'PAUSE';
       this.dom.btnPause.disabled =
         this.state === STATE.MENU ||
+        this.state === STATE.FINAL_SEQUENCE ||
         this.state === STATE.VICTORY ||
         this.state === STATE.GAMEOVER;
 
@@ -304,10 +312,15 @@
         y = flow.vy >= 0 ? -18 : LOGICAL_HEIGHT + 18;
       }
 
-      const pool =
-        this.state === STATE.PLAYING && this.activeSector.allowHazards === false
-          ? this.isotopeDefs.filter((d) => !d.hazard)
-          : this.isotopeDefs;
+      let pool;
+      if (this.state === STATE.PLAYING && this.activeSector.allowHazards === false) {
+        pool = this.isotopeDefs.filter((d) => !d.hazard);
+      } else if (this.state === STATE.PLAYING && this.activeSector.hazardWeightMultiplier) {
+        const mult = this.activeSector.hazardWeightMultiplier;
+        pool = this.isotopeDefs.map((d) => (d.hazard ? { ...d, weight: d.weight * mult } : d));
+      } else {
+        pool = this.isotopeDefs;
+      }
       const def = G1600.MathUtils.weightedPick(pool);
       this.isotopes.push(new G1600.IsotopeParticle(def, x, y));
     }
@@ -467,11 +480,60 @@
             'TIMER EXPIRED // ALL TOWER GAUGES NOT BALANCED IN TIME'
           );
         } else if (rotorFeedback.puzzle && rotorFeedback.puzzle.completed) {
-          this._handlePuzzleVictory(rotorFeedback.puzzle);
+          if (this.activeSector.isFinalLevel) {
+            this._startFinalVictorySequence(rotorFeedback.puzzle);
+          } else {
+            this._handlePuzzleVictory(rotorFeedback.puzzle);
+          }
         }
+      } else if (this.state === STATE.FINAL_SEQUENCE) {
+        this._updateFinalVictorySequence(dt);
       }
 
       this._updateHud(localFlow.speed, rotorFeedback.puzzle);
+    }
+
+    _startFinalVictorySequence(puzzleSnapshot) {
+      this.state = STATE.FINAL_SEQUENCE;
+      this.finalSequence.elapsed = 0;
+      this.finalSequence.waveTimer = 0;
+      this.finalSequence.puzzleSnapshot = puzzleSnapshot;
+      this.lab.clearInteractionState();
+      this.tutorial.hide();
+      this.audio.playFinalVictory();
+
+      // Neutralize all remaining obstacles and hazards into celebratory decay bursts
+      this.obstacles.disperseAll(this.trails);
+      for (const iso of this.isotopes) {
+        if (iso.def.hazard) {
+          iso.active = false;
+          this.trails.emitDecayBurst(iso.x, iso.y, '#67e8f9', 16, 0.7, 1.3);
+          this.effects.emitBurst(iso.x, iso.y, '#fb923c', 12);
+        }
+      }
+
+      const cx = G1600.CONFIG.LOGICAL_WIDTH / 2;
+      const cy = G1600.CONFIG.LOGICAL_HEIGHT / 2;
+      this.trails.emitDecayBurst(cx, cy, '#67e8f9', 36, 0.9, 1.8);
+      this.effects.emitLabel(cx, cy - 26, 'OMEGA HARMONIZED!', '#67e8f9');
+      this._setStatus('OMEGA SINGULARITY STABILIZED // CYCLOTRON HARMONIC CASCADE');
+      this._syncOverlays();
+    }
+
+    _updateFinalVictorySequence(dt) {
+      this.finalSequence.elapsed += dt;
+      this.finalSequence.waveTimer += dt;
+
+      if (this.finalSequence.waveTimer >= 0.42) {
+        this.finalSequence.waveTimer = 0;
+        for (const rotor of this.lab.rotors) {
+          this.trails.emitDecayBurst(rotor.x, rotor.y, '#22d3ee', 8, 0.45, 0.9);
+        }
+      }
+
+      if (this.finalSequence.elapsed >= this.finalSequence.duration) {
+        this._handlePuzzleVictory(this.finalSequence.puzzleSnapshot);
+      }
     }
 
     _handleGameOver(badgeText, titleText, descText, statusText) {
@@ -488,33 +550,49 @@
 
     _handlePuzzleVictory(puzzleSnapshot) {
       const stabilityBonus = Math.round(this.stability * 2);
-      this.score += G1600.CONFIG.PUZZLE.VICTORY_SCORE_BONUS + stabilityBonus;
+      const baseBonus = this.activeSector.victoryBonus ?? G1600.CONFIG.PUZZLE.VICTORY_SCORE_BONUS;
+      this.score += baseBonus + stabilityBonus;
       this.state = STATE.VICTORY;
       this.lab.clearInteractionState();
       this.tutorial.hide();
-      this.audio.playVictory();
+      if (!this.activeSector.isFinalLevel) {
+        this.audio.playVictory();
+      }
       this._setStatus(`${this.activeSector.code} CALIBRATED // EQUILIBRIUM LOCKED`);
 
       const sectors = G1600.CONFIG.SECTORS;
       const curIdx = sectors.findIndex((s) => s.id === this.activeSector.id);
       const hasNext = curIdx >= 0 && curIdx < sectors.length - 1;
       const isTut = Boolean(this.activeSector.isTutorial);
+      const isFinal = Boolean(this.activeSector.isFinalLevel);
 
-      this.dom.victoryBadge.textContent = isTut ? 'TUTORIAL COMPLETE' : 'EQUILIBRIUM LOCKED';
-      this.dom.victoryTitle.textContent = isTut ? 'Calibration Mastered' : 'Sector Calibrated';
+      this.dom.victoryBadge.textContent = isTut
+        ? 'TUTORIAL COMPLETE'
+        : isFinal
+          ? 'OMEGA PROTOCOL COMPLETE'
+          : 'EQUILIBRIUM LOCKED';
+      this.dom.victoryTitle.textContent = isTut
+        ? 'Calibration Mastered'
+        : isFinal
+          ? 'Cyclotron Mastered'
+          : 'Sector Calibrated';
       this.dom.victoryScore.textContent = String(this.score);
       this.dom.victoryTime.textContent = `${puzzleSnapshot.elapsedSec.toFixed(1)}s`;
       this.dom.victoryDelta.textContent = `${puzzleSnapshot.towerDelta.toFixed(1)} m/s`;
       this.dom.victorySubtitle.textContent = isTut
         ? 'You rotated the rotors, matched target wind readings, and balanced both towers!'
-        : hasNext
-          ? `${this.activeSector.code} (${this.activeSector.name}) synchronized within ±${G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS.toFixed(1)} m/s.`
-          : 'All cyclotron sectors synchronized! Core equilibrium achieved.';
+        : isFinal
+          ? 'All 5 sectors calibrated! You conquered the Omega Singularity and synchronized the entire G1600 Cyclotron.'
+          : hasNext
+            ? `${this.activeSector.code} (${this.activeSector.name}) synchronized within ±${(this.activeSector.targetToleranceMs ?? G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS).toFixed(2)} m/s.`
+            : 'All cyclotron sectors synchronized! Core equilibrium achieved.';
       this.dom.btnNextSector.textContent = isTut
         ? 'Start Sector 02'
-        : hasNext
-          ? 'Next Sector'
-          : 'Replay Sector 01';
+        : isFinal
+          ? 'Play Again (Sector 01)'
+          : hasNext
+            ? 'Next Sector'
+            : 'Replay Sector 01';
 
       this._syncOverlays();
     }
@@ -698,9 +776,50 @@
       if (this.state === STATE.PLAYING) {
         this.tutorial.renderCanvasCue(ctx, this.lab.rotors, this.ambientClock);
       }
+      if (this.state === STATE.FINAL_SEQUENCE) {
+        this._renderFinalSequenceEffect(ctx);
+      }
       this.effects.render(ctx);
       this.lab.renderLighting(ctx, this.currentThermalState);
       this.trails.renderIntensityMeter(ctx, G1600.CONFIG.LOGICAL_WIDTH);
+    }
+
+    _renderFinalSequenceEffect(ctx) {
+      const progress = G1600.MathUtils.clamp(
+        this.finalSequence.elapsed / this.finalSequence.duration,
+        0,
+        1
+      );
+      const cx = G1600.CONFIG.LOGICAL_WIDTH / 2;
+      const cy = G1600.CONFIG.LOGICAL_HEIGHT / 2;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      // Converging harmonic laser beams from all 6 rotors into the cyclotron core
+      for (let i = 0; i < this.lab.rotors.length; i++) {
+        const r = this.lab.rotors[i];
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(34, 211, 238, 0.75)' : 'rgba(251, 146, 60, 0.75)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+      }
+
+      // Expanding harmonic shockwaves
+      for (let w = 0; w < 3; w++) {
+        const waveProg = (progress * 2.2 + w * 0.33) % 1;
+        const radius = 24 + waveProg * 280;
+        ctx.globalAlpha = (1 - waveProg) * 0.85;
+        ctx.strokeStyle = w % 2 === 0 ? '#67e8f9' : '#fb923c';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
   }
 

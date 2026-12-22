@@ -101,6 +101,21 @@
         this._playTone({ freq: 659.25, endFreq: 1046.5, duration: 0.28, type: 'triangle', gain: 0.1 });
       }, 110);
     }
+
+    playFinalVictory() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        setTimeout(() => {
+          this._playTone({
+            freq,
+            endFreq: freq * 1.02,
+            duration: i === notes.length - 1 ? 0.48 : 0.16,
+            type: 'triangle',
+            gain: 0.1
+          });
+        }, i * 115);
+      });
+    }
   }
 
   G1600.AudioSynth = AudioSynth;
