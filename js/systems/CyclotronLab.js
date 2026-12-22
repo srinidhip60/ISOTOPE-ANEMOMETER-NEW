@@ -98,6 +98,7 @@
       ];
 
       this.puzzle = new G1600.PuzzleObjective();
+      this.splitLanes = false;
 
       this.staticLayer = this._buildStaticLayer();
     }
@@ -463,21 +464,25 @@
 
     resetRotors(sector = null) {
       this.clearInteractionState();
+      this.splitLanes = Boolean(sector && sector.splitLanes);
+
       const initAngles =
         (sector && sector.initialRotorAnglesDeg) ??
         G1600.CONFIG.PUZZLE.INITIAL_ROTOR_ANGLES_DEG;
       const gaugeTolerance =
         (sector && sector.targetToleranceMs) ??
         G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS;
+      const laneRatios =
+        (sector && sector.laneTargetRatios) ?? [0.78, 0.86, 0.84, 0.80];
 
       this.rotors.forEach((rotor, idx) => {
         rotor.reset(initAngles[idx] ?? 0);
         rotor.isSelected = idx === 0;
       });
       this.selectedRotorIndex = 0;
-      for (const gauge of this.gauges) {
-        gauge.reset(gaugeTolerance);
-      }
+      this.gauges.forEach((gauge, idx) => {
+        gauge.reset(gaugeTolerance, laneRatios[idx] ?? null);
+      });
       this.puzzle.reset(sector);
     }
 
@@ -653,11 +658,44 @@
       // Blit cached architectural lab layers
       ctx.drawImage(this.staticLayer, 0, 0);
 
-      // Animated layers: cyclotron rings, equipment telemetry, tower gauges, rotor positions
+      // Animated layers: cyclotron rings, split lanes, equipment telemetry, gauges, rotors
       this._renderAnimatedCyclotronRings(ctx);
+      if (this.splitLanes) {
+        this._renderSplitLaneDivider(ctx);
+      }
       this._renderAnimatedEquipment(ctx);
       this._renderTowerGaugesAndBalance(ctx);
       this._renderRotorPositions(ctx);
+    }
+
+    _renderSplitLaneDivider(ctx) {
+      const { cy, width, time } = this;
+      const leftX = 178;
+      const rightX = width - 178;
+      const pulse = 0.45 + Math.sin(time * 4) * 0.2;
+
+      ctx.save();
+
+      // Magnetic shear separator plane across y = 300
+      ctx.strokeStyle = `rgba(251, 146, 60, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(leftX, cy);
+      ctx.lineTo(rightX, cy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Dual-target lane badges flanking the chamber center
+      ctx.font = 'bold 8.5px "Cascadia Mono", Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(103, 232, 249, 0.78)';
+      ctx.fillText('LANE-A // HIGH-FLUX SYNC (A1 ↔ B1)', leftX + 6, cy - 8);
+
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
+      ctx.fillText('LANE-B // LOW-FLUX SYNC (A2 ↔ B2)', leftX + 6, cy + 15);
+
+      ctx.restore();
     }
 
     _renderTowerGaugesAndBalance(ctx) {

@@ -16,6 +16,7 @@
       this.angle = 0.15;
       this.gustStrength = 0;
       this.turbulenceFactor = 1.0;
+      this.splitLanes = false;
       this.streamlines = this._createStreamlines(46);
     }
 
@@ -32,12 +33,13 @@
       return lines;
     }
 
-    reset() {
+    reset(sector = null) {
       this.time = 0;
       this.baseSpeed = 75;
       this.angle = 0.15;
       this.gustStrength = 0;
       this.turbulenceFactor = 1.0;
+      this.splitLanes = Boolean(sector && sector.splitLanes);
     }
 
     update(dt, level, turbulenceFactor = 1.0, thermalState = null) {
@@ -66,8 +68,23 @@
     sampleAt(x, y) {
       const waveX = Math.sin(y * 0.011 + this.time * 1.4) * 26 * this.turbulenceFactor;
       const waveY = Math.cos(x * 0.009 - this.time * 1.1) * 30 * this.turbulenceFactor;
-      const vx = Math.cos(this.angle) * this.baseSpeed + waveX;
-      const vy = Math.sin(this.angle) * this.baseSpeed + waveY;
+
+      if (!this.splitLanes) {
+        const vx = Math.cos(this.angle) * this.baseSpeed + waveX;
+        const vy = Math.sin(this.angle) * this.baseSpeed + waveY;
+        return { vx, vy, speed: Math.hypot(vx, vy) };
+      }
+
+      // Split-lane shear profile: Upper Lane (y < midY) vs Lower Lane (y >= midY)
+      const midY = this.height * 0.5;
+      const blend = G1600.MathUtils.clamp((y - (midY - 22)) / 44, 0, 1);
+      const upperAngle = this.angle - 0.16;
+      const lowerAngle = -this.angle + 0.42;
+      const laneAngle = G1600.MathUtils.lerp(upperAngle, lowerAngle, blend);
+      const laneSpeedScale = G1600.MathUtils.lerp(1.08, 0.92, blend);
+
+      const vx = Math.cos(laneAngle) * this.baseSpeed * laneSpeedScale + waveX;
+      const vy = Math.sin(laneAngle) * this.baseSpeed * laneSpeedScale + waveY;
       return { vx, vy, speed: Math.hypot(vx, vy) };
     }
 

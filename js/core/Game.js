@@ -79,6 +79,7 @@
       this.dom = {
         score: document.getElementById('hud-score'),
         level: document.getElementById('hud-level'),
+        timer: document.getElementById('hud-timer'),
         rpm: document.getElementById('hud-rpm'),
         wind: document.getElementById('hud-wind'),
         stabilityText: document.getElementById('hud-stability-text'),
@@ -105,6 +106,9 @@
         victoryDelta: document.getElementById('victory-delta'),
         victorySubtitle: document.getElementById('victory-subtitle'),
         btnNextSector: document.getElementById('btn-next-sector'),
+        gameoverBadge: document.getElementById('gameover-badge'),
+        gameoverTitle: document.getElementById('gameover-title'),
+        gameoverDesc: document.getElementById('gameover-desc'),
         finalScore: document.getElementById('final-score'),
         finalSamples: document.getElementById('final-samples'),
         finalRpm: document.getElementById('final-rpm')
@@ -191,8 +195,8 @@
       this.effects.reset();
       this.trails.reset();
       this.obstacles.reset();
-      this.windField.reset();
-      this.temperature.reset();
+      this.windField.reset(this.activeSector);
+      this.temperature.reset(this.activeSector);
       this.currentThermalState = this.temperature.getState();
       this.lab.resetRotors(this.activeSector);
       this.tutorial.start(this.activeSector);
@@ -449,18 +453,37 @@
         this.stability = G1600.MathUtils.clamp(this.stability - drift * dt, 0, 100);
 
         if (this.stability <= 0) {
-          this.state = STATE.GAMEOVER;
-          this.lab.clearInteractionState();
-          this.tutorial.hide();
-          this.audio.playHazard();
-          this._setStatus('CONTAINMENT DRIFT // RECALIBRATION REQUIRED');
-          this._syncOverlays();
+          this._handleGameOver(
+            'CONTAINMENT DRIFT',
+            'Chamber Destabilized',
+            'Chamber stability depleted before equilibrium lock was achieved.',
+            'CONTAINMENT DRIFT // RECALIBRATION REQUIRED'
+          );
+        } else if (rotorFeedback.puzzle && rotorFeedback.puzzle.timedOut) {
+          this._handleGameOver(
+            'TIMER EXPIRED',
+            'Calibration Timeout',
+            'Countdown elapsed before all tower gauges were balanced and synchronized.',
+            'TIMER EXPIRED // ALL TOWER GAUGES NOT BALANCED IN TIME'
+          );
         } else if (rotorFeedback.puzzle && rotorFeedback.puzzle.completed) {
           this._handlePuzzleVictory(rotorFeedback.puzzle);
         }
       }
 
       this._updateHud(localFlow.speed, rotorFeedback.puzzle);
+    }
+
+    _handleGameOver(badgeText, titleText, descText, statusText) {
+      this.state = STATE.GAMEOVER;
+      this.lab.clearInteractionState();
+      this.tutorial.hide();
+      this.audio.playHazard();
+      if (this.dom.gameoverBadge) this.dom.gameoverBadge.textContent = badgeText;
+      if (this.dom.gameoverTitle) this.dom.gameoverTitle.textContent = titleText;
+      if (this.dom.gameoverDesc) this.dom.gameoverDesc.textContent = descText;
+      this._setStatus(statusText);
+      this._syncOverlays();
     }
 
     _handlePuzzleVictory(puzzleSnapshot) {
@@ -568,6 +591,36 @@
         this.state === STATE.MENU ? this.menu.getSelectedSector().startLevel : this.level;
       this.dom.score.textContent = String(this.score).padStart(4, '0');
       this.dom.level.textContent = String(displayLevel).padStart(2, '0');
+
+      if (this.dom.timer) {
+        const selectedSector = this.menu ? this.menu.getSelectedSector() : this.activeSector;
+        const limit =
+          this.state === STATE.MENU
+            ? selectedSector.timeLimitSec
+            : puzzleSnapshot
+              ? puzzleSnapshot.timeLimitSec
+              : this.activeSector.timeLimitSec;
+        const remaining =
+          this.state === STATE.MENU
+            ? limit
+            : puzzleSnapshot && puzzleSnapshot.timeRemaining !== null
+              ? puzzleSnapshot.timeRemaining
+              : limit;
+
+        if (remaining === null || remaining === undefined) {
+          this.dom.timer.textContent = 'UNTIMED';
+          this.dom.timer.classList.remove('is-warning', 'is-critical');
+        } else {
+          const mins = Math.floor(remaining / 60);
+          const secs = Math.floor(remaining % 60);
+          this.dom.timer.textContent =
+            remaining < 10
+              ? `${remaining.toFixed(1)}s`
+              : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+          this.dom.timer.classList.toggle('is-warning', remaining <= 20 && remaining > 10);
+          this.dom.timer.classList.toggle('is-critical', remaining <= 10);
+        }
+      }
       this.dom.rpm.textContent = `${this.probe.rpm} RPM`;
       this.dom.wind.textContent = `${G1600.WindPhysics.pxToMs(windSpeedPx).toFixed(1)} m/s`;
 

@@ -126,6 +126,14 @@ body {
   color: var(--text-primary);
 }
 
+.metric-value.is-warning {
+  color: var(--orange-400);
+}
+
+.metric-value.is-critical {
+  color: var(--danger-400);
+}
+
 .stability-metric {
   min-width: 132px;
 }

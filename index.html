@@ -34,6 +34,10 @@
           <span class="metric-value" id="hud-level">01</span>
         </div>
         <div class="metric">
+          <span class="metric-label">TIMER</span>
+          <span class="metric-value" id="hud-timer">UNTIMED</span>
+        </div>
+        <div class="metric">
           <span class="metric-label">ROTOR</span>
           <span class="metric-value" id="hud-rpm">0 RPM</span>
         </div>
@@ -316,8 +320,11 @@
         <!-- Game Over Overlay -->
         <section class="overlay" id="overlay-gameover" aria-labelledby="gameover-title" hidden>
           <div class="panel">
-            <div class="badge danger">CONTAINMENT DRIFT</div>
+            <div class="badge danger" id="gameover-badge">CONTAINMENT DRIFT</div>
             <h2 id="gameover-title">Chamber Destabilized</h2>
+            <p class="panel-desc" id="gameover-desc">
+              Chamber stability depleted before equilibrium lock was achieved.
+            </p>
             <div class="stats-summary">
               <div class="stat-box">
                 <span class="stat-label">FINAL SCORE</span>

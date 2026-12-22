@@ -19,8 +19,11 @@
       this.reset();
     }
 
-    reset() {
+    reset(sector = null) {
       this.time = 0;
+      this.cyclePeriodSec =
+        (sector && sector.thermalCycleSec) ?? this.config.CYCLE_PERIOD_SEC;
+      this.amplitudeScale = (sector && sector.thermalAmplitudeScale) ?? 1.0;
       this.tempC = this.config.NOMINAL_TEMP_C;
       this.displayTempC = this.config.NOMINAL_TEMP_C;
       this.heatImpulseC = 0;
@@ -42,12 +45,12 @@
       this.time += dt;
       this.heatImpulseC *= Math.exp(-0.55 * dt);
 
-      const { MIN_TEMP_C, MAX_TEMP_C, NOMINAL_TEMP_C, CYCLE_PERIOD_SEC } = this.config;
-      const omega = (Math.PI * 2) / CYCLE_PERIOD_SEC;
+      const { MIN_TEMP_C, MAX_TEMP_C, NOMINAL_TEMP_C } = this.config;
+      const omega = (Math.PI * 2) / this.cyclePeriodSec;
 
       // Balanced gauges gently moderate extreme thermal swings
       const damping = 1 - balancedGaugeCount * 0.05;
-      const amplitude = (17 + (level - 1) * 2.5) * damping;
+      const amplitude = (17 + (level - 1) * 2.5) * this.amplitudeScale * damping;
       const levelBias = (level - 1) * 2.2;
 
       const wave = Math.sin(this.time * omega) + 0.22 * Math.sin(this.time * omega * 2.1);

@@ -20,26 +20,40 @@
     reset(sector = null) {
       this.targetTolerance =
         (sector && sector.targetToleranceMs) ?? this.config.TARGET_TOLERANCE_MS;
+      this.interTowerTolerance =
+        (sector && sector.interTowerToleranceMs) ?? this.config.INTER_TOWER_TOLERANCE_MS;
       this.holdDurationSec =
         (sector && sector.holdDurationSec) ?? this.config.HOLD_DURATION_SEC;
       this.minElapsedSec =
         (sector && sector.minElapsedSec) ?? this.config.MIN_ELAPSED_SEC;
+      this.timeLimitSec =
+        sector && sector.timeLimitSec !== undefined ? sector.timeLimitSec : null;
+      this.splitLanes = Boolean(sector && sector.splitLanes);
 
       this.elapsedSec = 0;
       this.holdElapsed = 0;
       this.hasAdjustedRotor = false;
       this.completed = false;
-      this.statusCode = 'UNBALANCED'; // UNBALANCED | SETTLING | LOCKING | COMPLETE
+      this.timedOut = false;
+      this.statusCode = 'UNBALANCED'; // UNBALANCED | SETTLING | LOCKING | COMPLETE | TIMEOUT
       this.snapshot = {
         towerAAvg: 0,
         towerBAvg: 0,
         towerDelta: 0,
+        laneADelta: 0,
+        laneBDelta: 0,
+        lanesSynced: false,
         towersMatched: false,
         balancedGauges: 0,
         totalGauges: 4,
         allGaugesBalanced: false,
         rotorsSettled: false,
         lockProgress: 0,
+        timeRemaining: this.timeLimitSec,
+        timeLimitSec: this.timeLimitSec,
+        completed: false,
+        timedOut: false,
+        splitLanes: this.splitLanes,
         statusMessage: 'ADJUST ROTORS TO BALANCE TOWERS'
       };
     }
@@ -49,7 +63,7 @@
     }
 
     evaluate(dt, gauges, rotors, { isInteractive = true, isDraggingRotor = false } = {}) {
-      if (this.completed) {
+      if (this.completed || this.timedOut) {
         return this.snapshot;
       }
 
@@ -68,7 +82,18 @@
       const towerAAvg = avg(towerAGauges);
       const towerBAvg = avg(towerBGauges);
       const towerDelta = Math.abs(towerAAvg - towerBAvg);
-      const towersMatched = towerDelta <= this.config.INTER_TOWER_TOLERANCE_MS;
+      const towersMatched = towerDelta <= this.interTowerTolerance;
+
+      // Dual-target lane comparison: Lane-A (A1 vs B1) & Lane-B (A2 vs B2)
+      const gA1 = gauges.find((g) => g.id === 'G-A1');
+      const gB1 = gauges.find((g) => g.id === 'G-B1');
+      const gA2 = gauges.find((g) => g.id === 'G-A2');
+      const gB2 = gauges.find((g) => g.id === 'G-B2');
+      const laneADelta = gA1 && gB1 ? Math.abs(gA1.displaySpeed - gB1.displaySpeed) : 0;
+      const laneBDelta = gA2 && gB2 ? Math.abs(gA2.displaySpeed - gB2.displaySpeed) : 0;
+      const lanesSynced =
+        !this.splitLanes ||
+        (laneADelta <= this.interTowerTolerance && laneBDelta <= this.interTowerTolerance);
 
       const tol = this.targetTolerance;
       let balancedGauges = 0;
@@ -85,6 +110,8 @@
         !isDraggingRotor &&
         rotors.every((r) => Math.abs(r.offsetVelocity) <= this.config.SETTLE_VELOCITY_RAD_SEC);
 
+      const timeRemaining =
+        this.timeLimitSec !== null ? Math.max(0, this.timeLimitSec - this.elapsedSec) : null;
       const minTimeMet = this.elapsedSec >= this.minElapsedSec;
       const canAdvanceLock =
         isInteractive &&
@@ -92,12 +119,12 @@
         minTimeMet &&
         allGaugesBalanced &&
         towersMatched &&
+        lanesSynced &&
         rotorsSettled;
 
       if (canAdvanceLock) {
         this.holdElapsed = Math.min(this.holdDurationSec, this.holdElapsed + dt);
       } else {
-        // Decay lock timer smoothly if conditions drop or drag is still active
         this.holdElapsed = Math.max(0, this.holdElapsed - dt * 2.2);
       }
 
@@ -110,8 +137,10 @@
       let statusMessage = `CALIBRATING ${balancedGauges}/${gauges.length} GAUGES`;
       if (!this.hasAdjustedRotor && isInteractive) {
         this.statusCode = 'UNBALANCED';
-        statusMessage = 'ROTATE R-01..R-04 TO MATCH TARGETS';
-      } else if (allGaugesBalanced && towersMatched && (!rotorsSettled || !minTimeMet)) {
+        statusMessage = this.splitLanes
+          ? 'SYNC DUAL-LANE TARGETS BEFORE TIMER EXPIRES'
+          : 'ROTATE R-01..R-04 TO MATCH TARGETS';
+      } else if (allGaugesBalanced && towersMatched && lanesSynced && (!rotorsSettled || !minTimeMet)) {
         this.statusCode = 'SETTLING';
         statusMessage = isDraggingRotor
           ? 'RELEASE ROTOR TO LOCK EQUILIBRIUM'
@@ -120,9 +149,11 @@
         this.statusCode = 'LOCKING';
         const remaining = Math.max(0, this.holdDurationSec - this.holdElapsed);
         statusMessage = `HOLD EQUILIBRIUM (${remaining.toFixed(1)}s)`;
-      } else if (allGaugesBalanced && !towersMatched) {
+      } else if (allGaugesBalanced && (!towersMatched || !lanesSynced)) {
         this.statusCode = 'UNBALANCED';
-        statusMessage = `EQUALIZE TOWERS (Δ ${towerDelta.toFixed(1)} m/s)`;
+        statusMessage = this.splitLanes
+          ? `SYNC LANES (A:${laneADelta.toFixed(1)} B:${laneBDelta.toFixed(1)})`
+          : `EQUALIZE TOWERS (Δ ${towerDelta.toFixed(1)} m/s)`;
       } else {
         this.statusCode = 'UNBALANCED';
         statusMessage = `GAUGES ${balancedGauges}/${gauges.length} · Δ ${towerDelta.toFixed(1)} m/s`;
@@ -132,19 +163,30 @@
         this.completed = true;
         this.statusCode = 'COMPLETE';
         statusMessage = 'CHAMBER EQUILIBRIUM LOCKED';
+      } else if (isInteractive && this.timeLimitSec !== null && timeRemaining <= 0) {
+        this.timedOut = true;
+        this.statusCode = 'TIMEOUT';
+        statusMessage = 'CALIBRATION TIMER EXPIRED';
       }
 
       this.snapshot = {
         towerAAvg,
         towerBAvg,
         towerDelta,
+        laneADelta,
+        laneBDelta,
+        lanesSynced,
         towersMatched,
         balancedGauges,
         totalGauges: gauges.length,
         allGaugesBalanced,
         rotorsSettled,
         lockProgress,
+        timeRemaining,
+        timeLimitSec: this.timeLimitSec,
         completed: this.completed,
+        timedOut: this.timedOut,
+        splitLanes: this.splitLanes,
         elapsedSec: this.elapsedSec,
         statusCode: this.statusCode,
         statusMessage
@@ -182,15 +224,25 @@
       ctx.fill();
       ctx.stroke();
 
-      // Tower A vs Tower B live wind comparison row
+      // Tower A vs Tower B live wind comparison row (+ dual-lane / countdown info)
       ctx.font = 'bold 9px "Cascadia Mono", Consolas, monospace';
       ctx.textAlign = 'left';
       ctx.fillStyle = '#67e8f9';
       ctx.fillText(`TWR-A ${s.towerAAvg.toFixed(1)}`, x + 12, y + 15);
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = s.towersMatched ? '#22d3ee' : '#fb923c';
-      ctx.fillText(`Δ ${s.towerDelta.toFixed(1)} m/s`, x + boxW / 2, y + 15);
+      if (s.timeRemaining !== null && s.timeRemaining !== undefined) {
+        const urgent = s.timeRemaining <= 15;
+        ctx.fillStyle = urgent ? '#fb923c' : s.towersMatched ? '#22d3ee' : '#e8f4fc';
+        ctx.fillText(
+          `Δ${s.towerDelta.toFixed(1)} · ${s.timeRemaining.toFixed(1)}s`,
+          x + boxW / 2,
+          y + 15
+        );
+      } else {
+        ctx.fillStyle = s.towersMatched ? '#22d3ee' : '#fb923c';
+        ctx.fillText(`Δ ${s.towerDelta.toFixed(1)} m/s`, x + boxW / 2, y + 15);
+      }
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#67e8f9';
