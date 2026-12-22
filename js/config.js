@@ -72,19 +72,29 @@
       {
         id: 'sector-01',
         code: 'SECTOR 01',
-        name: 'Laminar Lab',
-        difficulty: 'CALM',
+        name: 'Tutorial Room',
+        difficulty: 'TUTORIAL',
+        isTutorial: true,
         startLevel: 1,
-        driftMultiplier: 1.0,
-        description: 'Steady baseline airflow with low Po²¹⁰ concentration.'
+        driftMultiplier: 0.45,
+        turbulenceScale: 0.55,
+        targetToleranceMs: 1.35,
+        holdDurationSec: 1.6,
+        minElapsedSec: 2.0,
+        initialRotorAnglesDeg: [-58, 64, -68, 54],
+        allowHazards: false,
+        allowObstacles: false,
+        description: 'Guided calibration room: learn rotor controls & tower balance with calm airflow.'
       },
       {
         id: 'sector-02',
         code: 'SECTOR 02',
         name: 'Shear Corridor',
         difficulty: 'MODERATE',
+        isTutorial: false,
         startLevel: 2,
         driftMultiplier: 1.15,
+        turbulenceScale: 1.0,
         description: 'Cross-wind gusts carrying elevated C¹⁴ & Rn²²² flux.'
       },
       {
@@ -92,8 +102,10 @@
         code: 'SECTOR 03',
         name: 'Vortex Chamber',
         difficulty: 'TURBULENT',
+        isTutorial: false,
         startLevel: 3,
         driftMultiplier: 1.3,
+        turbulenceScale: 1.05,
         description: 'Swirling eddies requiring rapid pulse calibration.'
       },
       {
@@ -101,8 +113,10 @@
         code: 'SECTOR 04',
         name: 'Critical Core',
         difficulty: 'EXTREME',
+        isTutorial: false,
         startLevel: 4,
         driftMultiplier: 1.5,
+        turbulenceScale: 1.12,
         description: 'High-velocity streams and dense Po²¹⁰ bursts.'
       }
     ],

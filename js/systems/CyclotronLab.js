@@ -461,18 +461,24 @@
       ctx.restore();
     }
 
-    resetRotors() {
+    resetRotors(sector = null) {
       this.clearInteractionState();
-      const initAngles = G1600.CONFIG.PUZZLE.INITIAL_ROTOR_ANGLES_DEG;
+      const initAngles =
+        (sector && sector.initialRotorAnglesDeg) ??
+        G1600.CONFIG.PUZZLE.INITIAL_ROTOR_ANGLES_DEG;
+      const gaugeTolerance =
+        (sector && sector.targetToleranceMs) ??
+        G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS;
+
       this.rotors.forEach((rotor, idx) => {
         rotor.reset(initAngles[idx] ?? 0);
         rotor.isSelected = idx === 0;
       });
       this.selectedRotorIndex = 0;
       for (const gauge of this.gauges) {
-        gauge.reset();
+        gauge.reset(gaugeTolerance);
       }
-      this.puzzle.reset();
+      this.puzzle.reset(sector);
     }
 
     clearInteractionState() {

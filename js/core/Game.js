@@ -37,6 +37,7 @@
       this.effects = new G1600.ParticleEffects();
       this.trails = new G1600.RadioactiveTrails();
       this.obstacles = new G1600.TrailObstacles();
+      this.tutorial = new G1600.TutorialGuide();
       this.probe = new G1600.Anemometer(
         G1600.CONFIG.LOGICAL_WIDTH / 2,
         G1600.CONFIG.LOGICAL_HEIGHT / 2
@@ -97,6 +98,8 @@
         overlayPause: document.getElementById('overlay-pause'),
         overlayVictory: document.getElementById('overlay-victory'),
         overlayGameover: document.getElementById('overlay-gameover'),
+        victoryBadge: document.getElementById('victory-badge'),
+        victoryTitle: document.getElementById('victory-title'),
         victoryScore: document.getElementById('victory-score'),
         victoryTime: document.getElementById('victory-time'),
         victoryDelta: document.getElementById('victory-delta'),
@@ -191,7 +194,8 @@
       this.windField.reset();
       this.temperature.reset();
       this.currentThermalState = this.temperature.getState();
-      this.lab.resetRotors();
+      this.lab.resetRotors(this.activeSector);
+      this.tutorial.start(this.activeSector);
       this.probe.reset(
         G1600.CONFIG.LOGICAL_WIDTH / 2,
         G1600.CONFIG.LOGICAL_HEIGHT / 2
@@ -199,7 +203,11 @@
       this._seedAmbientIsotopes(8);
 
       this.state = STATE.PLAYING;
-      this._setStatus(`${this.activeSector.code} ACTIVE // ${this.activeSector.name.toUpperCase()}`);
+      this._setStatus(
+        this.activeSector.isTutorial
+          ? 'TUTORIAL ROOM // ROTATE ROTORS TO EQUALIZE TOWER GAUGES'
+          : `${this.activeSector.code} ACTIVE // ${this.activeSector.name.toUpperCase()}`
+      );
       this._syncOverlays();
     }
 
@@ -214,6 +222,7 @@
     returnToMenu() {
       this.state = STATE.MENU;
       this.lab.clearInteractionState();
+      this.tutorial.hide();
       this.menu.showView('home');
       this._setStatus('STANDBY // SELECT SECTOR OR INITIALIZE PROBE');
       this._syncOverlays();
@@ -291,7 +300,11 @@
         y = flow.vy >= 0 ? -18 : LOGICAL_HEIGHT + 18;
       }
 
-      const def = G1600.MathUtils.weightedPick(this.isotopeDefs);
+      const pool =
+        this.state === STATE.PLAYING && this.activeSector.allowHazards === false
+          ? this.isotopeDefs.filter((d) => !d.hazard)
+          : this.isotopeDefs;
+      const def = G1600.MathUtils.weightedPick(pool);
       this.isotopes.push(new G1600.IsotopeParticle(def, x, y));
     }
 
@@ -303,7 +316,10 @@
       const activeSector = isPlaying ? this.activeSector : this.menu.getSelectedSector();
       const activeLevel = isPlaying ? this.level : activeSector.startLevel;
       const balancedGauges = isPlaying ? this.lab.getBalancedGaugeCount() : 0;
-      const turbulenceFactor = isPlaying ? 1 - balancedGauges * 0.06 : 1.0;
+      const sectorTurbulence = activeSector.turbulenceScale ?? 1.0;
+      const turbulenceFactor = isPlaying
+        ? sectorTurbulence * (1 - balancedGauges * 0.06)
+        : 1.0;
 
       this.currentThermalState = this.temperature.update(dt, activeLevel, balancedGauges);
       this.windField.update(dt, activeLevel, turbulenceFactor, this.currentThermalState);
@@ -318,6 +334,14 @@
         activeSector,
         this.currentThermalState
       );
+
+      if (isPlaying) {
+        this.tutorial.update(
+          rotorFeedback.puzzle,
+          this.lab.gauges,
+          this.lab.puzzle.hasAdjustedRotor
+        );
+      }
 
       // Keep main probe steady while actively grabbing/dragging a rotor gimbal
       if (rotorFeedback.grabbedRotor || rotorFeedback.isDraggingRotor) {
@@ -335,7 +359,8 @@
       const allowProbeSteering = isPlaying && !rotorFeedback.isDraggingRotor;
       const localFlow = this.probe.update(dt, this.input, this.windField, allowProbeSteering);
 
-      this.obstacles.update(dt, activeLevel, this.trails, isPlaying);
+      const allowObstacles = isPlaying && activeSector.allowObstacles !== false;
+      this.obstacles.update(dt, activeLevel, this.trails, allowObstacles);
 
       if (isPlaying) {
         const obsHit = this.obstacles.resolveProbeCollision(this.probe);
@@ -426,6 +451,7 @@
         if (this.stability <= 0) {
           this.state = STATE.GAMEOVER;
           this.lab.clearInteractionState();
+          this.tutorial.hide();
           this.audio.playHazard();
           this._setStatus('CONTAINMENT DRIFT // RECALIBRATION REQUIRED');
           this._syncOverlays();
@@ -442,20 +468,30 @@
       this.score += G1600.CONFIG.PUZZLE.VICTORY_SCORE_BONUS + stabilityBonus;
       this.state = STATE.VICTORY;
       this.lab.clearInteractionState();
+      this.tutorial.hide();
       this.audio.playVictory();
       this._setStatus(`${this.activeSector.code} CALIBRATED // EQUILIBRIUM LOCKED`);
 
       const sectors = G1600.CONFIG.SECTORS;
       const curIdx = sectors.findIndex((s) => s.id === this.activeSector.id);
       const hasNext = curIdx >= 0 && curIdx < sectors.length - 1;
+      const isTut = Boolean(this.activeSector.isTutorial);
 
+      this.dom.victoryBadge.textContent = isTut ? 'TUTORIAL COMPLETE' : 'EQUILIBRIUM LOCKED';
+      this.dom.victoryTitle.textContent = isTut ? 'Calibration Mastered' : 'Sector Calibrated';
       this.dom.victoryScore.textContent = String(this.score);
       this.dom.victoryTime.textContent = `${puzzleSnapshot.elapsedSec.toFixed(1)}s`;
       this.dom.victoryDelta.textContent = `${puzzleSnapshot.towerDelta.toFixed(1)} m/s`;
-      this.dom.victorySubtitle.textContent = hasNext
-        ? `${this.activeSector.code} (${this.activeSector.name}) synchronized within ±${G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS.toFixed(1)} m/s.`
-        : 'All cyclotron sectors synchronized! Core equilibrium achieved.';
-      this.dom.btnNextSector.textContent = hasNext ? 'Next Sector' : 'Replay Sector 01';
+      this.dom.victorySubtitle.textContent = isTut
+        ? 'You rotated the rotors, matched target wind readings, and balanced both towers!'
+        : hasNext
+          ? `${this.activeSector.code} (${this.activeSector.name}) synchronized within ±${G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS.toFixed(1)} m/s.`
+          : 'All cyclotron sectors synchronized! Core equilibrium achieved.';
+      this.dom.btnNextSector.textContent = isTut
+        ? 'Start Sector 02'
+        : hasNext
+          ? 'Next Sector'
+          : 'Replay Sector 01';
 
       this._syncOverlays();
     }
@@ -606,6 +642,9 @@
       }
 
       this.probe.render(ctx);
+      if (this.state === STATE.PLAYING) {
+        this.tutorial.renderCanvasCue(ctx, this.lab.rotors, this.ambientClock);
+      }
       this.effects.render(ctx);
       this.lab.renderLighting(ctx, this.currentThermalState);
       this.trails.renderIntensityMeter(ctx, G1600.CONFIG.LOGICAL_WIDTH);

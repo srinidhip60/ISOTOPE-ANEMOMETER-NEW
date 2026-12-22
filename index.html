@@ -270,10 +270,23 @@
           </div>
         </section>
 
+        <!-- Non-blocking Tutorial Guide Card (Sector 01) -->
+        <aside class="tutorial-card" id="tutorial-card" aria-live="polite" hidden>
+          <div class="tutorial-card-head">
+            <span class="tutorial-badge" id="tutorial-step-badge">TUTORIAL · STEP 1 OF 3</span>
+            <button type="button" class="tutorial-dismiss" id="btn-dismiss-tutorial" title="Hide Tutorial Guide">HIDE</button>
+          </div>
+          <h3 id="tutorial-title">Rotate the Cup Rotors</h3>
+          <p id="tutorial-body">
+            Drag any rotor (<strong>R-01..R-04</strong>) with your mouse, or press <strong>1–4</strong> and hold <strong>Q / E</strong> to turn it.
+          </p>
+          <div class="tutorial-targets" id="tutorial-targets"></div>
+        </aside>
+
         <!-- Victory / Completion Overlay -->
         <section class="overlay" id="overlay-victory" aria-labelledby="victory-title" hidden>
           <div class="panel">
-            <div class="badge success">EQUILIBRIUM LOCKED</div>
+            <div class="badge success" id="victory-badge">EQUILIBRIUM LOCKED</div>
             <h2 id="victory-title">Sector Calibrated</h2>
             <p class="panel-desc" id="victory-subtitle">
               All tower wind-speed gauges synchronized within target tolerance.
@@ -357,6 +370,7 @@
   <script defer src="js/entities/CupRotor.js"></script>
   <script defer src="js/entities/TowerGauge.js"></script>
   <script defer src="js/ui/MenuController.js"></script>
+  <script defer src="js/ui/TutorialGuide.js"></script>
   <script defer src="js/core/Game.js"></script>
   <script defer src="game.js"></script>
 </body>

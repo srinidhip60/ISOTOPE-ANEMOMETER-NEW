@@ -17,7 +17,14 @@
       this.reset();
     }
 
-    reset() {
+    reset(sector = null) {
+      this.targetTolerance =
+        (sector && sector.targetToleranceMs) ?? this.config.TARGET_TOLERANCE_MS;
+      this.holdDurationSec =
+        (sector && sector.holdDurationSec) ?? this.config.HOLD_DURATION_SEC;
+      this.minElapsedSec =
+        (sector && sector.minElapsedSec) ?? this.config.MIN_ELAPSED_SEC;
+
       this.elapsedSec = 0;
       this.holdElapsed = 0;
       this.hasAdjustedRotor = false;
@@ -63,7 +70,7 @@
       const towerDelta = Math.abs(towerAAvg - towerBAvg);
       const towersMatched = towerDelta <= this.config.INTER_TOWER_TOLERANCE_MS;
 
-      const tol = this.config.TARGET_TOLERANCE_MS;
+      const tol = this.targetTolerance;
       let balancedGauges = 0;
       for (const g of gauges) {
         const actualInBand = Math.abs(g.actualSpeed - g.targetSpeed) <= tol;
@@ -78,7 +85,7 @@
         !isDraggingRotor &&
         rotors.every((r) => Math.abs(r.offsetVelocity) <= this.config.SETTLE_VELOCITY_RAD_SEC);
 
-      const minTimeMet = this.elapsedSec >= this.config.MIN_ELAPSED_SEC;
+      const minTimeMet = this.elapsedSec >= this.minElapsedSec;
       const canAdvanceLock =
         isInteractive &&
         this.hasAdjustedRotor &&
@@ -88,14 +95,14 @@
         rotorsSettled;
 
       if (canAdvanceLock) {
-        this.holdElapsed = Math.min(this.config.HOLD_DURATION_SEC, this.holdElapsed + dt);
+        this.holdElapsed = Math.min(this.holdDurationSec, this.holdElapsed + dt);
       } else {
         // Decay lock timer smoothly if conditions drop or drag is still active
         this.holdElapsed = Math.max(0, this.holdElapsed - dt * 2.2);
       }
 
       const lockProgress = G1600.MathUtils.clamp(
-        this.holdElapsed / this.config.HOLD_DURATION_SEC,
+        this.holdElapsed / this.holdDurationSec,
         0,
         1
       );
@@ -111,7 +118,7 @@
           : 'STABILIZING AIRFLOW READINGS...';
       } else if (canAdvanceLock) {
         this.statusCode = 'LOCKING';
-        const remaining = Math.max(0, this.config.HOLD_DURATION_SEC - this.holdElapsed);
+        const remaining = Math.max(0, this.holdDurationSec - this.holdElapsed);
         statusMessage = `HOLD EQUILIBRIUM (${remaining.toFixed(1)}s)`;
       } else if (allGaugesBalanced && !towersMatched) {
         this.statusCode = 'UNBALANCED';
@@ -121,7 +128,7 @@
         statusMessage = `GAUGES ${balancedGauges}/${gauges.length} · Δ ${towerDelta.toFixed(1)} m/s`;
       }
 
-      if (canAdvanceLock && this.holdElapsed >= this.config.HOLD_DURATION_SEC) {
+      if (canAdvanceLock && this.holdElapsed >= this.holdDurationSec) {
         this.completed = true;
         this.statusCode = 'COMPLETE';
         statusMessage = 'CHAMBER EQUILIBRIUM LOCKED';

@@ -32,7 +32,8 @@
       this.deltaState = 0; // -1 = low, 0 = balanced, +1 = high
     }
 
-    reset() {
+    reset(tolerance = G1600.CONFIG.PUZZLE.TARGET_TOLERANCE_MS) {
+      this.tolerance = tolerance;
       this.displaySpeed = this.actualSpeed;
       this.needleVelocity = 0;
     }
